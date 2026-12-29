@@ -301,6 +301,22 @@
                     <textarea id="ingest-text" rows="5" placeholder="例如：據可靠消息，某部委副部長將於下月調整職務，預計兩週內官宣..." class="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"></textarea>
                 </div>
 
+                <!-- 新增：截圖 AI 辨識上傳區 -->
+                <div class="p-4 rounded-xl border-2 border-dashed border-slate-300 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-800/40 space-y-2">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <div class="flex items-center gap-2 text-xs font-semibold">
+                            <i data-lucide="image-plus" class="w-4 h-4 text-emerald-500"></i>
+                            <span>懶得打字？上傳推文截圖自動辨識</span>
+                        </div>
+                        <input type="file" id="ingest-image-input" accept="image/*" class="hidden" onchange="handleScreenshotUpload(event)">
+                        <button onclick="document.getElementById('ingest-image-input').click()" id="btn-ocr-upload" class="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white transition shrink-0">
+                            <i data-lucide="scan-text" class="w-3.5 h-3.5"></i> 選擇截圖並辨識
+                        </button>
+                    </div>
+                    <p id="ocr-status" class="text-[11px] text-slate-500 dark:text-slate-400">支援 X / Twitter、Threads、Telegram 截圖，辨識後將自動帶入情報表單。</p>
+                    <img id="ocr-preview" class="hidden max-h-48 rounded-lg border border-slate-200 dark:border-slate-700 mt-2">
+                </div>
+
                 <div class="flex flex-wrap gap-3 justify-end">
                     <button onclick="parseIngestText()" class="px-4 py-2 text-xs font-semibold rounded-xl border border-blue-500 text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/40 transition flex items-center gap-1.5">
                         <i data-lucide="wand-2" class="w-4 h-4"></i> 模擬智慧解析並帶入表單
@@ -435,49 +451,102 @@
                 </div>
             </div>
         </section>
+
     </main>
 
     <!-- 帳號新增/編輯 Modal -->
     <div id="account-modal" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4">
-        <div class="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl p-6 space-y-4">
+        <div class="w-full max-w-lg rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl p-6 space-y-4 max-h-[90vh] overflow-y-auto">
             <div class="flex items-center justify-between">
                 <h3 id="account-modal-title" class="text-base font-bold">新增情資源帳號</h3>
                 <button onclick="closeAccountModal()" class="p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"><i data-lucide="x" class="w-4 h-4"></i></button>
             </div>
             <input type="hidden" id="acc-id">
             <div class="space-y-3 text-xs">
-                <div>
-                    <label class="block mb-1 font-medium">帳號名稱 *</label>
-                    <input id="acc-name" type="text" class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
-                </div>
-                <div class="grid grid-cols-2 gap-3">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                        <label class="block mb-1 font-medium">Handle (@...)</label>
-                        <input id="acc-handle" type="text" placeholder="@example" class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                        <label class="block mb-1 font-medium">頻道 / 帳號名稱 *</label>
+                        <input id="acc-name" type="text" placeholder="例如：北京風向標" class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
                     </div>
                     <div>
-                        <label class="block mb-1 font-medium">追蹤數</label>
-                        <input id="acc-followers" type="number" value="10000" class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                        <label class="block mb-1 font-medium">Handle / ID</label>
+                        <input id="acc-handle" type="text" placeholder="例如：@bj_windvane" class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
                     </div>
                 </div>
-                <div class="grid grid-cols-2 gap-3">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                        <label class="block mb-1 font-medium">平台</label>
+                        <label class="block mb-1 font-medium">所屬平台</label>
                         <select id="acc-platform" class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
                             <option value="X / Twitter">X / Twitter</option>
                             <option value="YouTube">YouTube</option>
-                            <option value="Telegram">Telegram</option>
                             <option value="Threads">Threads</option>
+                            <option value="Telegram">Telegram</option>
+                            <option value="Facebook">Facebook</option>
+                            <option value="Substack / Blog">Substack / Blog</option>
                         </select>
                     </div>
                     <div>
-                        <label class="block mb-1 font-medium">風格類型</label>
-                        <select id="acc-type" class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
-                            <option value="內部線人">內部線人</option>
-                            <option value="時事評論">時事評論</option>
-                            <option value="反共帳號">反共帳號</option>
-                            <option value="財經觀察">財經觀察</option>
-                        </select>
+                        <label class="block mb-1 font-medium">粉絲 / 追蹤數</label>
+                        <input id="acc-followers" type="number" min="0" value="10000" class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                    </div>
+                </div>
+                <div class="space-y-3">
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block mb-1 font-medium">國家 / 地區</label>
+                            <select id="acc-region" class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                                <option value="">🌐 未指定 / 匿名</option>
+                                <option value="🇺🇸 美國">🇺🇸 美國</option>
+                                <option value="🇹🇼 台灣">🇹🇼 台灣</option>
+                                <option value="🇨🇳 中國">🇨🇳 中國</option>
+                                <option value="🇭🇰 香港">🇭🇰 香港</option>
+                                <option value="🇲🇴 澳門">🇲🇴 澳門</option>
+                                <option value="🇯🇵 日本">🇯🇵 日本</option>
+                                <option value="🇨🇦 加拿大">🇨🇦 加拿大</option>
+                                <option value="🇬🇧 英國">🇬🇧 英國</option>
+                                <option value="🇦🇺 澳洲">🇦🇺 澳洲</option>
+                                <option value="🇳🇿 紐西蘭">🇳🇿 紐西蘭</option>
+                                <option value="🇸🇬 新加坡">🇸🇬 新加坡</option>
+                                <option value="🇲🇾 馬來西亞">🇲🇾 馬來西亞</option>
+                                <option value="🇰🇷 韓國">🇰🇷 韓國</option>
+                                <option value="🇩🇪 德國">🇩🇪 德國</option>
+                                <option value="🇫🇷 法國">🇫🇷 法國</option>
+                                <option value="🇪🇺 歐洲其他">🇪🇺 歐洲其他</option>
+                                <option value="🌍 其他地區">🌍 其他地區</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block mb-1 font-medium">情報來源層級</label>
+                            <select id="acc-source-tier" class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                                <option value="一手首發">一手首發</option>
+                                <option value="綜合整理">綜合整理</option>
+                                <option value="搬運二傳">搬運二傳</option>
+                                <option value="匿名線報">匿名線報</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block mb-1 font-medium">立場 / 傾向</label>
+                            <select id="acc-stance" class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                                <option value="中立觀察">中立觀察</option>
+                                <option value="體制內放風">體制內放風</option>
+                                <option value="反共/異議">反共/異議</option>
+                                <option value="商業流量">商業流量</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block mb-1 font-medium">背景 / 地區</label>
+                            <input id="acc-region" type="text" placeholder="例如：海外美東、日本、匿名" class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block mb-1 font-medium">帳號網址 (選填)</label>
+                        <input id="acc-url" type="url" placeholder="https://x.com/..." class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                    </div>
+                    <div>
+                        <label class="block mb-1 font-medium">研析備註 (專長領域/黑歷史)</label>
+                        <textarea id="acc-note" rows="2" placeholder="例如：對東部戰區人事消息較準，但高層健康傳聞常翻車..." class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"></textarea>
                     </div>
                 </div>
             </div>
@@ -505,11 +574,29 @@
                     <div>
                         <label class="block mb-1 font-medium">主題分類</label>
                         <select id="intel-category" class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
-                            <option value="高層人事(政)">高層人事(政)</option>
-                            <option value="軍方/戰區人事">軍方/戰區人事</option>
-                            <option value="死訊">死訊</option>
-                            <option value="勢力清算">勢力清算</option>
-                            <option value="財經政策">財經政策</option>
+                            <optgroup label="政法與人事">
+                                <option value="高層人事(政)">高層人事(政)</option>
+                                <option value="地方/省部人事">地方/省部人事</option>
+                                <option value="派系鬥爭/勢力清算">派系鬥爭/勢力清算</option>
+                                <option value="健康狀況/死訊">健康狀況/死訊</option>
+                            </optgroup>
+                            <optgroup label="軍事與國安">
+                                <option value="軍方/戰區人事">軍方/戰區人事</option>
+                                <option value="軍演與台海動態">軍演與台海動態</option>
+                                <option value="國安/情報系統">國安/情報系統</option>
+                            </optgroup>
+                            <optgroup label="經濟與金融">
+                                <option value="財經政策/宏觀調控">財經政策/宏觀調控</option>
+                                <option value="金融機構/債權爆雷">金融機構/債權爆雷</option>
+                                <option value="房地產/地方債">房地產/地方債</option>
+                                <option value="科技與半導體制裁">科技與半導體制裁</option>
+                            </optgroup>
+                            <optgroup label="外交與社會">
+                                <option value="外交/對外關係">外交/對外關係</option>
+                                <option value="突發事件/社會維穩">突發事件/社會維穩</option>
+                                <option value="疫情/公共衛生">疫情/公共衛生</option>
+                                <option value="其他未分類">其他未分類</option>
+                            </optgroup>
                         </select>
                     </div>
                 </div>
@@ -896,12 +983,17 @@
                 return `
                     <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition">
                         <td class="px-4 py-3">
-                            <div class="font-bold">${a.name}</div>
+                            <div class="font-bold flex items-center gap-1.5">
+                                ${a.name}
+                                ${a.region ? `<span class="text-[10px] font-normal px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-500">${a.region}</span>` : ''}
+                            </div>
                             <div class="text-[11px] text-slate-400">${a.handle || ''}</div>
+                            ${a.note ? `<div class="text-[10px] text-slate-500 mt-1 max-w-[200px] truncate" title="${a.note}">備註：${a.note}</div>` : ''}
                         </td>
                         <td class="px-4 py-3">
                             <div>${a.platform}</div>
-                            <div class="text-[11px] text-slate-400">${a.type}</div>
+                            <div class="text-[11px] text-slate-400">${a.type}${a.sourceTier ? ' · ' + a.sourceTier : ''}</div>
+                            ${a.stance ? `<div class="text-[10px] text-indigo-400 mt-0.5">${a.stance}</div>` : ''}
                         </td>
                         <td class="px-4 py-3 text-right font-mono">${Number(a.followers || 0).toLocaleString()}</td>
                         <td class="px-4 py-3 text-center">${st.validCount} / ${st.total}</td>
@@ -986,12 +1078,22 @@
                 document.getElementById('acc-followers').value = a.followers || 0;
                 document.getElementById('acc-platform').value = a.platform || 'X / Twitter';
                 document.getElementById('acc-type').value = a.type || '時事評論';
+                document.getElementById('acc-source-tier').value = a.sourceTier || '綜合整理';
+                document.getElementById('acc-stance').value = a.stance || '中立觀察';
+                document.getElementById('acc-region').value = a.region || '';
+                document.getElementById('acc-url').value = a.url || '';
+                document.getElementById('acc-note').value = a.note || '';
             } else {
                 document.getElementById('account-modal-title').textContent = '新增情資源帳號';
                 document.getElementById('acc-id').value = '';
                 document.getElementById('acc-name').value = '';
                 document.getElementById('acc-handle').value = '';
                 document.getElementById('acc-followers').value = 10000;
+                document.getElementById('acc-source-tier').value = '一手首發';
+                document.getElementById('acc-stance').value = '中立觀察';
+                document.getElementById('acc-region').value = '';
+                document.getElementById('acc-url').value = '';
+                document.getElementById('acc-note').value = '';
             }
         }
         function closeAccountModal() { document.getElementById('account-modal').classList.add('hidden'); }
@@ -1006,7 +1108,12 @@
                 handle: document.getElementById('acc-handle').value.trim(),
                 followers: Number(document.getElementById('acc-followers').value) || 0,
                 platform: document.getElementById('acc-platform').value,
-                type: document.getElementById('acc-type').value
+                type: document.getElementById('acc-type').value,
+                sourceTier: document.getElementById('acc-source-tier').value,
+                stance: document.getElementById('acc-stance').value,
+                region: document.getElementById('acc-region').value.trim(),
+                url: document.getElementById('acc-url').value.trim(),
+                note: document.getElementById('acc-note').value.trim()
             };
             if (id) {
                 const idx = accounts.findIndex(x => x.id === id);
@@ -1110,10 +1217,19 @@
             if (!text) return showToast('請先貼上貼文全文');
 
             let category = '高層人事(政)';
-            if (/軍|戰區|將領|導彈|國防/.test(text)) category = '軍方/戰區人事';
-            else if (/死|去世|病危|不治/.test(text)) category = '死訊';
-            else if (/落馬|審查|雙開|清算/.test(text)) category = '勢力清算';
-            else if (/債|經濟|股市|降息|國常會|財政/.test(text)) category = '財經政策';
+            if (/省長|書記|市長|地方|省部/.test(text)) category = '地方/省部人事';
+            else if (/落馬|審查|雙開|清算|派系|貪腐|紀委/.test(text)) category = '派系鬥爭/勢力清算';
+            else if (/死|去世|病危|不治|中風|住院|搶救/.test(text)) category = '健康狀況/死訊';
+            else if (/軍演|台海|越過中線|圍台|航母|導彈/.test(text)) category = '軍演與台海動態';
+            else if (/軍|戰區|將領|上將|中將|國防/.test(text)) category = '軍方/戰區人事';
+            else if (/國安|間諜|特務|情報|滲透/.test(text)) category = '國安/情報系統';
+            else if (/銀行|擠兌|爆雷|金融|信託|券商/.test(text)) category = '金融機構/債權爆雷';
+            else if (/房地產|樓市|爛尾|恆大|碧桂園|地方債|城投/.test(text)) category = '房地產/地方債';
+            else if (/晶片|半導體|制裁|光刻機|輝達|科技/.test(text)) category = '科技與半導體制裁';
+            else if (/降息|降準|財政|國常會|GDP|經濟|通縮|關稅/.test(text)) category = '財經政策/宏觀調控';
+            else if (/外交|大使|峰會|訪問|會晤|中美|俄烏/.test(text)) category = '外交/對外關係';
+            else if (/抗議|維穩|白紙|爆炸|火災|遊行|群體/.test(text)) category = '突發事件/社會維穩';
+            else if (/疫情|病毒|疫苗|醫院|肺炎|公衛/.test(text)) category = '疫情/公共衛生';
 
             openIntelModal();
             document.getElementById('intel-account').value = accId;
@@ -1121,6 +1237,104 @@
             document.getElementById('intel-summary').value = text.slice(0, 120) + (text.length > 120 ? '...' : '');
             document.getElementById('intel-url').value = url;
             showToast('已完成初步解析，請確認後儲存');
+        }
+
+        // ===== 截圖 AI 辨識（Gemini Vision API）=====
+        async function handleScreenshotUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const statusEl = document.getElementById('ocr-status');
+            const previewEl = document.getElementById('ocr-preview');
+            const btnEl = document.getElementById('btn-ocr-upload');
+
+            const reader = new FileReader();
+            reader.onload = async (e) => {
+                const dataUrl = e.target.result;
+                previewEl.src = dataUrl;
+                previewEl.classList.remove('hidden');
+
+                const base64Data = dataUrl.split(',')[1];
+                const mimeType = file.type || 'image/png';
+
+                statusEl.textContent = '正在透過 AI 辨識截圖中的帳號、日期與情報內容...';
+                statusEl.classList.add('text-emerald-600', 'dark:text-emerald-400');
+                btnEl.disabled = true;
+
+                try {
+                    const prompt = `你是一個 OSINT 情報結構化助手。請辨識這張社群媒體（X/Twitter、Threads、Telegram 等）貼文截圖，提取以下資訊並嚴格以 JSON 格式回傳：
+{
+  "accountName": "發文帳號顯示名稱（若無則留空）",
+  "handle": "帳號ID，例如 @xxx（若無則留空）",
+  "pubDate": "發布日期 YYYY-MM-DD（若無則留空）",
+  "summary": "剝離情緒評論後的具體情報／預言簡述（繁體中文，120字內）",
+  "category": "從以下選一個最適合的：高層人事(政)、地方/省部人事、派系鬥爭/勢力清算、健康狀況/死訊、軍方/戰區人事、軍演與台海動態、國安/情報系統、財經政策/宏觀調控、金融機構/債權爆雷、房地產/地方債、科技與半導體制裁、外交/對外關係、突發事件/社會維穩、疫情/公共衛生、其他未分類"
+}`;
+                    const apiKey = "";
+                    const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+                    const payload = {
+                        contents: [{
+                            role: "user",
+                            parts: [
+                                { text: prompt },
+                                { inlineData: { mimeType, data: base64Data } }
+                            ]
+                        }],
+                        generationConfig: { responseMimeType: "application/json" }
+                    };
+
+                    const res = await fetch(apiUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+                    const result = await res.json();
+                    const text = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+                    if (!text) throw new Error('未能取得 AI 辨識結果');
+
+                    const parsed = JSON.parse(text);
+                    // 嘗試比對現有帳號
+                    let matchedAcc = accounts.find(a =>
+                        (parsed.handle && a.handle && a.handle.toLowerCase() === parsed.handle.toLowerCase()) ||
+                        (parsed.accountName && a.name.includes(parsed.accountName))
+                    );
+
+                    // 若無符合帳號且有辨識出名稱，自動建立
+                    if (!matchedAcc && parsed.accountName) {
+                        matchedAcc = {
+                            id: 'acc-' + Date.now(),
+                            name: parsed.accountName,
+                            handle: parsed.handle || '',
+                            platform: 'X / Twitter',
+                            type: '時事評論',
+                            followers: 0,
+                            region: ''
+                        };
+                        accounts.push(matchedAcc);
+                        saveState();
+                        populateAccountSelects();
+                        renderAccounts();
+                    }
+
+                    openIntelModal();
+                    if (matchedAcc) document.getElementById('intel-account').value = matchedAcc.id;
+                    if (parsed.category) document.getElementById('intel-category').value = parsed.category;
+                    if (parsed.summary) document.getElementById('intel-summary').value = parsed.summary;
+                    if (parsed.pubDate) document.getElementById('intel-pub-date').value = parsed.pubDate;
+
+                    statusEl.textContent = '辨識完成！已自動帶入情報表單，請確認後按儲存。';
+                    showToast('截圖辨識成功，已帶入表單！');
+                } catch (err) {
+                    statusEl.textContent = '辨識失敗：' + err.message + '（若是直接開 GitHub Pages 靜態網頁，需搭配 API Key 使用）';
+                    statusEl.classList.remove('text-emerald-600', 'dark:text-emerald-400');
+                    statusEl.classList.add('text-rose-500');
+                    showToast('截圖辨識失敗');
+                } finally {
+                    btnEl.disabled = false;
+                    event.target.value = '';
+                }
+            };
+            reader.readAsDataURL(file);
         }
 
         // ===== 設定：權重與 Notion =====
@@ -1292,6 +1506,9 @@ function doPost(e) {
                         '帳號網址',
                         '粉絲/追蹤數',
                         '風格類型',
+                        '情報來源層級',
+                        '立場/傾向',
+                        '背景/地區',
                         '總預測樣本數',
                         '有效驗證次數',
                         '加權勝率 (%)',
@@ -1312,6 +1529,9 @@ function doPost(e) {
                             accUrl,
                             a.followers || 0,
                             a.type,
+                            a.sourceTier || '',
+                            a.stance || '',
+                            a.region || '',
                             st.total,
                             st.validCount,
                             st.validCount > 0 ? st.winRate : 0,
@@ -1476,6 +1696,9 @@ function doPost(e) {
                             const idxUrl = header.indexOf('帳號網址');
                             const idxPlatform = header.indexOf('所屬平台') >= 0 ? header.indexOf('所屬平台') : header.indexOf('平台');
                             const idxType = header.indexOf('風格類型') >= 0 ? header.indexOf('風格類型') : header.indexOf('類型');
+                            const idxSourceTier = header.indexOf('情報來源層級');
+                            const idxStance = header.indexOf('立場/傾向');
+                            const idxRegion = header.indexOf('背景/地區');
                             const idxFollowers = header.indexOf('粉絲/追蹤數') >= 0 ? header.indexOf('粉絲/追蹤數') : header.indexOf('追蹤數');
                             const idxNote = header.indexOf('備註');
                             let added = 0;
@@ -1494,6 +1717,9 @@ function doPost(e) {
                                         url,
                                         platform: (r[idxPlatform] || 'X / Twitter').trim(),
                                         type: (r[idxType] || '時事評論').trim(),
+                                        sourceTier: idxSourceTier >= 0 ? (r[idxSourceTier] || '').trim() : '',
+                                        stance: idxStance >= 0 ? (r[idxStance] || '').trim() : '',
+                                        region: idxRegion >= 0 ? (r[idxRegion] || '').trim() : '',
                                         followers: Number(r[idxFollowers]) || 0,
                                         note: idxNote >= 0 ? (r[idxNote] || '').trim() : ''
                                     });

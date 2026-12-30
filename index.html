@@ -78,6 +78,11 @@
                     </div>
                 </div>
 
+                <!-- 手動刷新按鈕（適合手機 App 模式） -->
+                <button onclick="refreshApp()" id="btn-refresh-app" class="p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 transition" title="重新整理 / 同步資料">
+                    <i data-lucide="refresh-cw" id="icon-refresh-app" class="w-4 h-4 text-slate-600 dark:text-slate-300 transition-transform duration-500"></i>
+                </button>
+
                 <!-- 深淺色切換 -->
                 <button onclick="toggleTheme()" class="p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 transition" title="切換深色/淺色模式">
                     <i data-lucide="sun" class="w-4 h-4 hidden dark:block text-amber-400"></i>
@@ -536,8 +541,15 @@
                             </select>
                         </div>
                         <div>
-                            <label class="block mb-1 font-medium">背景 / 地區</label>
-                            <input id="acc-region" type="text" placeholder="例如：海外美東、日本、匿名" class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                            <label class="block mb-1 font-medium">風格類型</label>
+                            <select id="acc-type" class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                                <option value="內部線人">內部線人</option>
+                                <option value="時事評論">時事評論</option>
+                                <option value="反共帳號">反共帳號</option>
+                                <option value="財經分析">財經分析</option>
+                                <option value="綜合新聞">綜合新聞</option>
+                                <option value="其他">其他</option>
+                            </select>
                         </div>
                     </div>
                     <div>
@@ -690,23 +702,9 @@
             tierC: 25
         };
 
-        const DEFAULT_ACCOUNTS = [
-            { id: 'acc-1', name: '北京風向標', handle: '@bj_windvane', platform: 'X / Twitter', type: '內部線人', followers: 185000 },
-            { id: 'acc-2', name: '中南海觀察員', handle: '@znh_observer', platform: 'X / Twitter', type: '時事評論', followers: 92000 },
-            { id: 'acc-3', name: '華夏爆料社', handle: '@hx_insider', platform: 'X / Twitter', type: '反共帳號', followers: 240000 },
-            { id: 'acc-yelvlv930', name: '耶律律', handle: '@Yelvlv930', platform: 'X / Twitter', type: '時事評論', followers: 12026 },
-            { id: 'acc-jinanni2024', name: '王鋼蛋', handle: '@jinanni2024', platform: 'X / Twitter', type: '時事評論', followers: 31848 }
-        ];
+        const DEFAULT_ACCOUNTS = [];
 
-        const DEFAULT_INTEL = [
-            { id: 'int-1', accountId: 'acc-1', category: '高層人事(政)', summary: '預測某部委副部長將於本月內異動調任華東省分。', pubDate: '2026-10-01', deadline: '2026-10-31', verifyDate: '2026-10-18', verdict: '完全命中', url: 'https://x.com/bj_windvane/status/1', archiveUrl: '' },
-            { id: 'int-2', accountId: 'acc-1', category: '軍方/戰區人事', summary: '東部戰區某高層將領近期未公開露面，預計面臨內部審查。', pubDate: '2026-11-05', deadline: '2026-12-05', verifyDate: '', verdict: '待驗證', url: 'https://x.com/bj_windvane/status/2', archiveUrl: '' },
-            { id: 'int-3', accountId: 'acc-2', category: '財經政策', summary: '國常會將於下週推出新一輪地方債置換方案。', pubDate: '2026-10-10', deadline: '2026-10-25', verifyDate: '2026-10-19', verdict: '部分命中', url: 'https://x.com/znh_observer/status/3', archiveUrl: '' },
-            { id: 'int-4', accountId: 'acc-2', category: '高層人事(政)', summary: '傳聞某前任要員家族資產遭凍結（無官方可核實來源）。', pubDate: '2026-11-01', deadline: '2026-11-30', verifyDate: '', verdict: '無法判定', url: 'https://x.com/znh_observer/status/4', archiveUrl: '' },
-            { id: 'int-5', accountId: 'acc-3', category: '死訊', summary: '聲稱某高層已因重病不治身亡。', pubDate: '2026-09-12', deadline: '2026-09-20', verifyDate: '2026-09-15', verdict: '完全證偽', url: 'https://x.com/hx_insider/status/5', archiveUrl: '' },
-            { id: 'int-6', accountId: 'acc-3', category: '勢力清算', summary: '預測年底前會有重大金融系統官員落馬。', pubDate: '2026-11-20', deadline: '2026-12-31', verifyDate: '', verdict: '無法判定', url: 'https://x.com/hx_insider/status/6', archiveUrl: '' },
-            { id: 'int-2137911516657594528', accountId: 'acc-jinanni2024', category: '地方/省部人事', summary: '待官宣：內蒙古鴻茅藥業有限責任公司董事長鮑洪升涉嫌嚴重違紀違法，目前正接受紀律審查和監察調查。', pubDate: '2026-12-29', deadline: '', verifyDate: '', verdict: '待驗證', url: 'https://x.com/jinanni2024/status/2137911516657594528', archiveUrl: '', merge: true }
-        ];
+        const DEFAULT_INTEL = [];
 
         // ===== 全域狀態 =====
         let accounts = [];
@@ -728,6 +726,7 @@
 
         function saveState() {
             try {
+                localStorage.setItem('osint_initialized', 'true');
                 localStorage.setItem('osint_accounts', JSON.stringify(accounts));
                 localStorage.setItem('osint_intel', JSON.stringify(intelList));
                 localStorage.setItem('osint_weights', JSON.stringify(weights));
@@ -740,25 +739,16 @@
 
         function loadState() {
             try {
-                accounts = JSON.parse(localStorage.getItem('osint_accounts')) || [...DEFAULT_ACCOUNTS];
-                // 合併新增的預設追蹤帳號（依 handle 去重，避免既有 localStorage 資料看不到新帳號）
-                DEFAULT_ACCOUNTS.forEach(def => {
-                    if (!accounts.some(a => (a.handle || '').toLowerCase() === def.handle.toLowerCase())) accounts.push({ ...def });
-                });
-                intelList = JSON.parse(localStorage.getItem('osint_intel')) || [...DEFAULT_INTEL];
-                // 合併新增的預設情報（依原始連結去重，並把來源帳號對應到既有帳號 id）
-                DEFAULT_INTEL.filter(d => d.merge).forEach(def => {
-                    if (def.url && intelList.some(i => i.url === def.url)) return;
-                    const defAcc = DEFAULT_ACCOUNTS.find(a => a.id === def.accountId);
-                    const localAcc = defAcc && accounts.find(a => (a.handle || '').toLowerCase() === defAcc.handle.toLowerCase());
-                    intelList.unshift({ ...def, accountId: localAcc ? localAcc.id : def.accountId });
-                });
+                const rawAcc = localStorage.getItem('osint_accounts');
+                const rawIntel = localStorage.getItem('osint_intel');
+                accounts = rawAcc ? JSON.parse(rawAcc) : [];
+                intelList = rawIntel ? JSON.parse(rawIntel) : [];
                 weights = { ...DEFAULT_WEIGHTS, ...(JSON.parse(localStorage.getItem('osint_weights')) || {}) };
                 notionConfig = { token: '', dbA: '', dbB: '', proxy: '', ...(JSON.parse(localStorage.getItem('osint_notion')) || {}) };
                 gsheetUrl = localStorage.getItem('osint_gsheet_url') || '';
             } catch (e) {
-                accounts = [...DEFAULT_ACCOUNTS];
-                intelList = [...DEFAULT_INTEL];
+                accounts = [];
+                intelList = [];
                 weights = { ...DEFAULT_WEIGHTS };
             }
         }
@@ -766,6 +756,33 @@
         function toggleTheme() {
             document.documentElement.classList.toggle('dark');
             renderCharts();
+        }
+
+        // ===== 手動刷新 / 同步資料 =====
+        async function refreshApp() {
+            const icon = document.getElementById('icon-refresh-app');
+            if (icon) icon.classList.add('animate-spin');
+
+            try {
+                // 若有設定 Google 試算表同步網址，優先從雲端拉取最新資料
+                if (gsheetUrl) {
+                    await syncFromGoogleSheet();
+                } else {
+                    loadState();
+                    populateAccountSelects();
+                    loadSettingsUI();
+                    renderOverview();
+                    renderAccounts();
+                    renderIntel();
+                    showToast('畫面與資料已重新整理');
+                }
+            } catch (e) {
+                showToast('重新整理失敗：' + e.message);
+            } finally {
+                setTimeout(() => {
+                    if (icon) icon.classList.remove('animate-spin');
+                }, 500);
+            }
         }
 
         function toggleExportMenu() {

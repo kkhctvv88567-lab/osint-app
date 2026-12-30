@@ -702,7 +702,9 @@
             tierC: 25
         };
 
-        const DEFAULT_ACCOUNTS = [];
+        const DEFAULT_ACCOUNTS = [
+            { id: 'acc-chinesehotnews', name: 'CNC热点', handle: '@chinesehotnews', platform: 'X / Twitter', type: '內部線人', followers: 58042 }
+        ];
 
         const DEFAULT_INTEL = [];
 
@@ -743,6 +745,10 @@
                 const rawIntel = localStorage.getItem('osint_intel');
                 accounts = rawAcc ? JSON.parse(rawAcc) : [];
                 intelList = rawIntel ? JSON.parse(rawIntel) : [];
+                // 合併新增的預設追蹤帳號（依 handle 去重，避免既有 localStorage 資料看不到新帳號）
+                DEFAULT_ACCOUNTS.forEach(def => {
+                    if (!accounts.some(a => (a.handle || '').toLowerCase() === def.handle.toLowerCase())) accounts.push({ ...def });
+                });
                 weights = { ...DEFAULT_WEIGHTS, ...(JSON.parse(localStorage.getItem('osint_weights')) || {}) };
                 notionConfig = { token: '', dbA: '', dbB: '', proxy: '', ...(JSON.parse(localStorage.getItem('osint_notion')) || {}) };
                 gsheetUrl = localStorage.getItem('osint_gsheet_url') || '';

@@ -1,0 +1,1837 @@
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="OSINT情報驗證">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="theme-color" content="#0f172a">
+    <title>海外華文自媒體情報驗證與動態預警系統</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'Noto Sans TC', 'system-ui', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body { font-family: 'Inter', 'Noto Sans TC', system-ui, sans-serif; }
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.35); border-radius: 999px; }
+        ::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, 0.55); }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen transition-colors duration-200 flex flex-col">
+
+    <!-- 頂部導覽列 -->
+    <header class="sticky top-0 z-30 border-b border-slate-200 dark:border-slate-800 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+            <div class="flex items-center gap-3 min-w-0">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-600 flex items-center justify-center text-white shadow-lg shadow-blue-500/20 shrink-0">
+                    <i data-lucide="radar" class="w-5 h-5"></i>
+                </div>
+                <div class="min-w-0">
+                    <h1 class="text-sm sm:text-base font-bold tracking-tight truncate">海外華文自媒體情報驗證系統</h1>
+                    <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate">OSINT 帳號回溯・加權計分・動態預警</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2 shrink-0">
+                <!-- 匯入 JSON / CSV -->
+                <input type="file" id="import-file-input" accept=".json,.csv" class="hidden" onchange="importDataFile(event)">
+                <button onclick="document.getElementById('import-file-input').click()" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 transition" title="支援匯入 JSON 備份或本系統匯出的 CSV 檔">
+                    <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+                    <span class="hidden sm:inline">匯入 JSON/CSV</span>
+                </button>
+
+                <!-- 匯出選單 -->
+                <div class="relative">
+                    <button onclick="toggleExportMenu()" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 transition">
+                        <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                        <span class="hidden sm:inline">匯出資料</span>
+                        <i data-lucide="chevron-down" class="w-3 h-3"></i>
+                    </button>
+                    <div id="export-menu" class="hidden absolute right-0 mt-2 w-44 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-xl py-1 z-40">
+                        <button onclick="exportData('json')" class="w-full text-left px-3 py-2 text-xs hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2">
+                            <i data-lucide="file-json" class="w-3.5 h-3.5 text-blue-500"></i> 匯出完整備份 (JSON)
+                        </button>
+                        <button onclick="exportData('accounts-csv')" class="w-full text-left px-3 py-2 text-xs hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2">
+                            <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5 text-emerald-500"></i> 匯出資料庫A (CSV)
+                        </button>
+                        <button onclick="exportData('intel-csv')" class="w-full text-left px-3 py-2 text-xs hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2">
+                            <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5 text-amber-500"></i> 匯出資料庫B (CSV)
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 手動刷新按鈕（適合手機 App 模式） -->
+                <button onclick="refreshApp()" id="btn-refresh-app" class="p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 transition" title="重新整理 / 同步資料">
+                    <i data-lucide="refresh-cw" id="icon-refresh-app" class="w-4 h-4 text-slate-600 dark:text-slate-300 transition-transform duration-500"></i>
+                </button>
+
+                <!-- 深淺色切換 -->
+                <button onclick="toggleTheme()" class="p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 transition" title="切換深色/淺色模式">
+                    <i data-lucide="sun" class="w-4 h-4 hidden dark:block text-amber-400"></i>
+                    <i data-lucide="moon" class="w-4 h-4 block dark:hidden text-slate-600"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- 頁籤導覽（電腦版顯示於頂部，手機版改用底部 App 導覽列） -->
+        <div class="hidden md:flex max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 gap-1 overflow-x-auto pb-0 border-t border-slate-100 dark:border-slate-800/60">
+            <button onclick="switchTab('overview')" data-tab="overview" class="tab-btn px-3.5 py-2.5 text-xs sm:text-sm font-medium border-b-2 transition whitespace-nowrap flex items-center gap-1.5">
+                <i data-lucide="layout-dashboard" class="w-4 h-4"></i> 總覽與預警
+            </button>
+            <button onclick="switchTab('accounts')" data-tab="accounts" class="tab-btn px-3.5 py-2.5 text-xs sm:text-sm font-medium border-b-2 transition whitespace-nowrap flex items-center gap-1.5">
+                <i data-lucide="users" class="w-4 h-4"></i> 資料庫A：情資源主表
+            </button>
+            <button onclick="switchTab('intel')" data-tab="intel" class="tab-btn px-3.5 py-2.5 text-xs sm:text-sm font-medium border-b-2 transition whitespace-nowrap flex items-center gap-1.5">
+                <i data-lucide="database" class="w-4 h-4"></i> 資料庫B：情報預言明細
+            </button>
+            <button onclick="switchTab('ingest')" data-tab="ingest" class="tab-btn px-3.5 py-2.5 text-xs sm:text-sm font-medium border-b-2 transition whitespace-nowrap flex items-center gap-1.5">
+                <i data-lucide="sparkles" class="w-4 h-4"></i> 快速貼上解析
+            </button>
+            <button onclick="switchTab('settings')" data-tab="settings" class="tab-btn px-3.5 py-2.5 text-xs sm:text-sm font-medium border-b-2 transition whitespace-nowrap flex items-center gap-1.5">
+                <i data-lucide="sliders-horizontal" class="w-4 h-4"></i> 權重與 Notion 串接
+            </button>
+        </div>
+    </header>
+
+    <!-- 主內容區 -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 pb-24 md:pb-6">
+
+        <!-- 頁籤 1：總覽與預警 -->
+        <section id="tab-overview" class="tab-panel space-y-6">
+            <!-- KPI 卡片 -->
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                <div class="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
+                    <div class="flex items-center justify-between text-slate-500 dark:text-slate-400 text-xs font-medium">
+                        <span>列管情資源帳號</span>
+                        <i data-lucide="users" class="w-4 h-4 text-blue-500"></i>
+                    </div>
+                    <div id="kpi-accounts" class="text-2xl sm:text-3xl font-bold mt-2">0</div>
+                    <div class="text-[11px] text-slate-400 mt-1">甲等高可信：<span id="kpi-tier-a" class="text-emerald-500 font-semibold">0</span></div>
+                </div>
+                <div class="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
+                    <div class="flex items-center justify-between text-slate-500 dark:text-slate-400 text-xs font-medium">
+                        <span>情報總樣本數</span>
+                        <i data-lucide="file-text" class="w-4 h-4 text-indigo-500"></i>
+                    </div>
+                    <div id="kpi-total-intel" class="text-2xl sm:text-3xl font-bold mt-2">0</div>
+                    <div class="text-[11px] text-slate-400 mt-1">有效驗證次數：<span id="kpi-valid-intel" class="text-blue-500 font-semibold">0</span></div>
+                </div>
+                <div class="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
+                    <div class="flex items-center justify-between text-slate-500 dark:text-slate-400 text-xs font-medium">
+                        <span>整體加權勝率</span>
+                        <i data-lucide="target" class="w-4 h-4 text-emerald-500"></i>
+                    </div>
+                    <div id="kpi-win-rate" class="text-2xl sm:text-3xl font-bold mt-2">0%</div>
+                    <div class="text-[11px] text-slate-400 mt-1">排除待驗證與黑箱數據</div>
+                </div>
+                <div class="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
+                    <div class="flex items-center justify-between text-slate-500 dark:text-slate-400 text-xs font-medium">
+                        <span>無法判定／黑箱佔比</span>
+                        <i data-lucide="help-circle" class="w-4 h-4 text-amber-500"></i>
+                    </div>
+                    <div id="kpi-blackbox-rate" class="text-2xl sm:text-3xl font-bold mt-2 text-amber-500">0%</div>
+                    <div class="text-[11px] text-slate-400 mt-1">逾期未驗證：<span id="kpi-overdue" class="text-rose-500 font-semibold">0</span></div>
+                </div>
+            </div>
+
+            <!-- 圖表與預警動態 -->
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <!-- 左側兩欄：Chart.js 黑箱數據與判定分佈 -->
+                <div class="lg:col-span-2 space-y-6">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div class="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
+                            <h3 class="text-sm font-bold flex items-center gap-2 mb-1">
+                                <i data-lucide="pie-chart" class="w-4 h-4 text-blue-500"></i> 判定結果分佈（含黑箱）
+                            </h3>
+                            <p class="text-[11px] text-slate-500 dark:text-slate-400 mb-4">檢視「無法判定／黑箱」與「待驗證」佔比</p>
+                            <div class="h-56 relative">
+                                <canvas id="chart-verdict-dist"></canvas>
+                            </div>
+                        </div>
+
+                        <div class="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
+                            <h3 class="text-sm font-bold flex items-center gap-2 mb-1">
+                                <i data-lucide="bar-chart-3" class="w-4 h-4 text-amber-500"></i> 各帳號黑箱數據佔比 (%)
+                            </h3>
+                            <p class="text-[11px] text-slate-500 dark:text-slate-400 mb-4">避免分母失真，辨識模糊言論慣犯</p>
+                            <div class="h-56 relative">
+                                <canvas id="chart-account-blackbox"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 右側一欄：高優先級戰略預警動態 -->
+                <div class="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col">
+                    <div class="flex items-center justify-between mb-3">
+                        <h3 class="text-sm font-bold flex items-center gap-2">
+                            <i data-lucide="siren" class="w-4 h-4 text-rose-500"></i> 高優先級戰略預警
+                        </h3>
+                        <span class="text-[10px] px-2 py-0.5 rounded-full bg-rose-500/10 text-rose-500 font-semibold">甲等／逾期</span>
+                    </div>
+                    <div id="high-priority-alerts" class="space-y-3 flex-1 overflow-y-auto max-h-[300px] pr-1">
+                        <!-- JS 動態渲染 -->
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 頁籤 2：資料庫A 情資源主表 -->
+        <section id="tab-accounts" class="tab-panel hidden space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                    <h2 class="text-lg font-bold">資料庫A：頻道帳號主表</h2>
+                    <p class="text-xs text-slate-500 dark:text-slate-400">依「加權勝率 = 總得分 ÷ (有效驗證次數 × 滿分)」自動計算信用評等</p>
+                </div>
+                <button onclick="openAccountModal()" class="inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-xl bg-blue-600 hover:bg-blue-700 text-white shadow-sm transition">
+                    <i data-lucide="user-plus" class="w-4 h-4"></i> 新增追蹤帳號
+                </button>
+            </div>
+
+            <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-xs">
+                        <thead class="bg-slate-50 dark:bg-slate-800/70 text-slate-500 dark:text-slate-400 uppercase tracking-wider border-b border-slate-200 dark:border-slate-800">
+                            <tr>
+                                <th class="px-4 py-3 font-semibold">帳號名稱 / Handle</th>
+                                <th class="px-4 py-3 font-semibold">平台 / 類型</th>
+                                <th class="px-4 py-3 font-semibold text-right">追蹤數</th>
+                                <th class="px-4 py-3 font-semibold text-center">有效 / 總樣本</th>
+                                <th class="px-4 py-3 font-semibold text-center">總得分</th>
+                                <th class="px-4 py-3 font-semibold text-center">加權勝率</th>
+                                <th class="px-4 py-3 font-semibold text-center">信用評等</th>
+                                <th class="px-4 py-3 font-semibold text-right">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="accounts-table-body" class="divide-y divide-slate-100 dark:divide-slate-800">
+                            <!-- JS 動態渲染 -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- 頁籤 3：資料庫B 情報預言明細表 -->
+        <section id="tab-intel" class="tab-panel hidden space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                    <h2 class="text-lg font-bold">資料庫B：情報預言明細表</h2>
+                    <p class="text-xs text-slate-500 dark:text-slate-400">記錄原始連結、存證備份、驗證期限與事後比對結果</p>
+                </div>
+                <button onclick="openIntelModal()" class="inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-xl bg-blue-600 hover:bg-blue-700 text-white shadow-sm transition">
+                    <i data-lucide="plus" class="w-4 h-4"></i> 新增情報紀錄
+                </button>
+            </div>
+
+            <!-- 篩選列 -->
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <select id="filter-account" onchange="renderIntel()" class="px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900">
+                    <option value="">所有帳號</option>
+                </select>
+                <select id="filter-verdict" onchange="renderIntel()" class="px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900">
+                    <option value="">所有判定結果</option>
+                    <option value="完全命中">完全命中</option>
+                    <option value="部分命中">部分命中</option>
+                    <option value="資訊差獲利">資訊差獲利</option>
+                    <option value="完全證偽">完全證偽</option>
+                    <option value="待驗證">待驗證（觀察中）</option>
+                    <option value="無法判定">無法判定（黑箱數據）</option>
+                </select>
+                <input id="filter-search" oninput="renderIntel()" type="text" placeholder="搜尋情報簡述或分類..." class="px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900">
+            </div>
+
+            <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-xs">
+                        <thead class="bg-slate-50 dark:bg-slate-800/70 text-slate-500 dark:text-slate-400 uppercase tracking-wider border-b border-slate-200 dark:border-slate-800">
+                            <tr>
+                                <th class="px-4 py-3 font-semibold">發布日 / 期限</th>
+                                <th class="px-4 py-3 font-semibold">來源帳號</th>
+                                <th class="px-4 py-3 font-semibold">主題分類</th>
+                                <th class="px-4 py-3 font-semibold min-w-[220px]">情報預言簡述與存證</th>
+                                <th class="px-4 py-3 font-semibold text-center">判定結果</th>
+                                <th class="px-4 py-3 font-semibold text-center">提前量</th>
+                                <th class="px-4 py-3 font-semibold text-right">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="intel-table-body" class="divide-y divide-slate-100 dark:divide-slate-800">
+                            <!-- JS 動態渲染 -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- 頁籤 4：快速貼上解析 -->
+        <section id="tab-ingest" class="tab-panel hidden">
+            <div class="max-w-3xl mx-auto p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-5">
+                <div>
+                    <h2 class="text-lg font-bold flex items-center gap-2">
+                        <i data-lucide="sparkles" class="w-5 h-5 text-blue-500"></i> 快速貼上貼文／連結解析
+                    </h2>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">貼上 X / Twitter 的推文文字與連結，系統會協助提取關鍵詞、分類主題並快速建立情報草稿。</p>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-medium mb-1">選擇來源帳號</label>
+                        <select id="ingest-account" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"></select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium mb-1">原始貼文連結 (URL)</label>
+                        <input id="ingest-url" type="url" placeholder="https://x.com/..." class="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-medium mb-1">貼上貼文全文</label>
+                    <textarea id="ingest-text" rows="5" placeholder="例如：據可靠消息，某部委副部長將於下月調整職務，預計兩週內官宣..." class="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"></textarea>
+                </div>
+
+                <!-- 新增：截圖 AI 辨識上傳區 -->
+                <div class="p-4 rounded-xl border-2 border-dashed border-slate-300 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-800/40 space-y-2">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <div class="flex items-center gap-2 text-xs font-semibold">
+                            <i data-lucide="image-plus" class="w-4 h-4 text-emerald-500"></i>
+                            <span>懶得打字？上傳推文截圖自動辨識</span>
+                        </div>
+                        <input type="file" id="ingest-image-input" accept="image/*" class="hidden" onchange="handleScreenshotUpload(event)">
+                        <button onclick="document.getElementById('ingest-image-input').click()" id="btn-ocr-upload" class="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white transition shrink-0">
+                            <i data-lucide="scan-text" class="w-3.5 h-3.5"></i> 選擇截圖並辨識
+                        </button>
+                    </div>
+                    <p id="ocr-status" class="text-[11px] text-slate-500 dark:text-slate-400">支援 X / Twitter、Threads、Telegram 截圖，辨識後將自動帶入情報表單。</p>
+                    <img id="ocr-preview" class="hidden max-h-48 rounded-lg border border-slate-200 dark:border-slate-700 mt-2">
+                </div>
+
+                <div class="flex flex-wrap gap-3 justify-end">
+                    <button onclick="parseIngestText()" class="px-4 py-2 text-xs font-semibold rounded-xl border border-blue-500 text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/40 transition flex items-center gap-1.5">
+                        <i data-lucide="wand-2" class="w-4 h-4"></i> 模擬智慧解析並帶入表單
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- 頁籤 5：自訂計分權重與 Notion 串接 -->
+        <section id="tab-settings" class="tab-panel hidden space-y-6">
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <!-- 自訂權重設定 -->
+                <div class="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+                    <div class="flex items-center justify-between">
+                        <h3 class="text-base font-bold flex items-center gap-2">
+                            <i data-lucide="sliders" class="w-4 h-4 text-blue-500"></i> 自訂計分權重與評等門檻
+                        </h3>
+                        <button onclick="resetWeights()" class="text-xs text-slate-400 hover:text-slate-200 underline">恢復預設</button>
+                    </div>
+                    <p class="text-xs text-slate-500 dark:text-slate-400">修改後點擊「套用並重算」，全站勝率與信用評等會即時更新並儲存在瀏覽器。</p>
+
+                    <div class="grid grid-cols-2 gap-3 text-xs">
+                        <div>
+                            <label class="block text-slate-500 mb-1">完全命中（分）</label>
+                            <input id="w-hit" type="number" step="0.5" class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                        </div>
+                        <div>
+                            <label class="block text-slate-500 mb-1">部分命中（分）</label>
+                            <input id="w-partial" type="number" step="0.5" class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                        </div>
+                        <div>
+                            <label class="block text-slate-500 mb-1">資訊差獲利（分）</label>
+                            <input id="w-arb" type="number" step="0.5" class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                        </div>
+                        <div>
+                            <label class="block text-slate-500 mb-1">完全證偽（分）</label>
+                            <input id="w-false" type="number" step="0.5" class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                        </div>
+                    </div>
+
+                    <div class="border-t border-slate-200 dark:border-slate-800 pt-3 grid grid-cols-3 gap-3 text-xs">
+                        <div>
+                            <label class="block text-emerald-500 mb-1">甲等門檻 (%)</label>
+                            <input id="t-a" type="number" class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                        </div>
+                        <div>
+                            <label class="block text-blue-500 mb-1">乙等門檻 (%)</label>
+                            <input id="t-b" type="number" class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                        </div>
+                        <div>
+                            <label class="block text-amber-500 mb-1">丙等門檻 (%)</label>
+                            <input id="t-c" type="number" class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                        </div>
+                    </div>
+
+                    <button onclick="saveWeights()" class="w-full py-2.5 text-xs font-semibold rounded-xl bg-blue-600 hover:bg-blue-700 text-white transition">
+                        套用權重並全站重算
+                    </button>
+                </div>
+
+                <!-- Notion 串接設定 -->
+                <div class="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+                    <h3 class="text-base font-bold flex items-center gap-2">
+                        <i data-lucide="database-zap" class="w-4 h-4 text-indigo-500"></i> Notion 資料庫串接設定
+                    </h3>
+                    <p class="text-xs text-slate-500 dark:text-slate-400">因瀏覽器 CORS 安全限制，直接呼叫 Notion API 建議透過 Cloudflare Worker 代理轉發。</p>
+
+                    <div class="space-y-3 text-xs">
+                        <div>
+                            <label class="block text-slate-500 mb-1">Notion Integration Token</label>
+                            <input id="notion-token" type="password" placeholder="secret_..." class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-slate-500 mb-1">資料庫A (帳號) ID</label>
+                                <input id="notion-db-a" type="text" placeholder="32碼 Database ID" class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                            </div>
+                            <div>
+                                <label class="block text-slate-500 mb-1">資料庫B (情報) ID</label>
+                                <input id="notion-db-b" type="text" placeholder="32碼 Database ID" class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-slate-500 mb-1">CORS 代理網址（選填）</label>
+                            <input id="notion-proxy" type="url" placeholder="https://your-worker.workers.dev" class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                        </div>
+                    </div>
+
+                    <div class="flex flex-wrap gap-2">
+                        <button onclick="saveNotionConfig()" class="flex-1 py-2 text-xs font-semibold rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white transition">儲存設定</button>
+                        <button onclick="exportData('notion-json')" class="flex-1 py-2 text-xs font-semibold rounded-xl border border-slate-300 dark:border-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800 transition">匯出 Notion JSON</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Google 試算表雲端同步設定 -->
+            <div class="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-emerald-500/30 shadow-sm space-y-4">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div>
+                        <h3 class="text-base font-bold flex items-center gap-2 text-emerald-600 dark:text-emerald-400">
+                            <i data-lucide="cloud" class="w-5 h-5"></i> Google 試算表雲端同步（手機／電腦跨裝置）
+                        </h3>
+                        <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">透過 Google Apps Script 免費建立個人雲端 API，實現手機與電腦資料同步。</p>
+                    </div>
+                    <button onclick="copyGasCode()" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-emerald-500/40 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10 transition shrink-0">
+                        <i data-lucide="copy" class="w-3.5 h-3.5"></i> 複製 Apps Script 程式碼
+                    </button>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-4 gap-3 text-xs items-end">
+                    <div class="sm:col-span-3">
+                        <label class="block text-slate-500 mb-1">Google Apps Script 網頁應用程式網址 (URL)</label>
+                        <input id="gsheet-url" type="url" placeholder="https://script.google.com/macros/s/AKfycb.../exec" class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                    </div>
+                    <button onclick="saveGsheetUrl()" class="py-2 px-4 text-xs font-semibold rounded-lg bg-slate-800 dark:bg-slate-700 text-white hover:bg-slate-700 dark:hover:bg-slate-600 transition">儲存網址</button>
+                </div>
+
+                <div class="flex flex-wrap gap-2 pt-1">
+                    <button onclick="syncToGoogleSheet()" class="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white transition">
+                        <i data-lucide="cloud-upload" class="w-4 h-4"></i> 上傳覆蓋至雲端
+                    </button>
+                    <button onclick="syncFromGoogleSheet()" class="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-xl border border-emerald-600 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10 transition">
+                        <i data-lucide="cloud-download" class="w-4 h-4"></i> 從雲端載入最新資料
+                    </button>
+                </div>
+
+                <div class="text-[11px] text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-800/60 p-3 rounded-xl space-y-1 leading-relaxed">
+                    <div class="font-semibold text-slate-700 dark:text-slate-200">3 步驟快速設定：</div>
+                    <div>1. 開啟一個新的 Google 試算表 → 上方選單點「<strong>擴充功能</strong>」→「<strong>Apps Script</strong>」。</div>
+                    <div>2. 點擊上方「<strong>複製 Apps Script 程式碼</strong>」，貼上並覆蓋編輯器裡的內容後按儲存。</div>
+                    <div>3. 點右上角「<strong>部署</strong>」→「<strong>新增部署作業</strong>」→ 類型選「<strong>網頁應用程式</strong>」→ 誰可以存取選「<strong>所有人</strong>」→ 部署後將產生的網址貼到上方輸入框即可！</div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- 帳號新增/編輯 Modal -->
+    <div id="account-modal" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="w-full max-w-lg rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl p-6 space-y-4 max-h-[90vh] overflow-y-auto">
+            <div class="flex items-center justify-between">
+                <h3 id="account-modal-title" class="text-base font-bold">新增情資源帳號</h3>
+                <button onclick="closeAccountModal()" class="p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"><i data-lucide="x" class="w-4 h-4"></i></button>
+            </div>
+            <input type="hidden" id="acc-id">
+            <div class="space-y-3 text-xs">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block mb-1 font-medium">頻道 / 帳號名稱 *</label>
+                        <input id="acc-name" type="text" placeholder="例如：北京風向標" class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                    </div>
+                    <div>
+                        <label class="block mb-1 font-medium">Handle / ID</label>
+                        <input id="acc-handle" type="text" placeholder="例如：@bj_windvane" class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                    </div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block mb-1 font-medium">所屬平台</label>
+                        <select id="acc-platform" class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                            <option value="X / Twitter">X / Twitter</option>
+                            <option value="YouTube">YouTube</option>
+                            <option value="Threads">Threads</option>
+                            <option value="Telegram">Telegram</option>
+                            <option value="Facebook">Facebook</option>
+                            <option value="Substack / Blog">Substack / Blog</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block mb-1 font-medium">粉絲 / 追蹤數</label>
+                        <input id="acc-followers" type="number" min="0" value="10000" class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                    </div>
+                </div>
+                <div class="space-y-3">
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block mb-1 font-medium">國家 / 地區</label>
+                            <select id="acc-region" class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                                <option value="">🌐 未指定 / 匿名</option>
+                                <option value="🇺🇸 美國">🇺🇸 美國</option>
+                                <option value="🇹🇼 台灣">🇹🇼 台灣</option>
+                                <option value="🇨🇳 中國">🇨🇳 中國</option>
+                                <option value="🇭🇰 香港">🇭🇰 香港</option>
+                                <option value="🇲🇴 澳門">🇲🇴 澳門</option>
+                                <option value="🇯🇵 日本">🇯🇵 日本</option>
+                                <option value="🇨🇦 加拿大">🇨🇦 加拿大</option>
+                                <option value="🇬🇧 英國">🇬🇧 英國</option>
+                                <option value="🇦🇺 澳洲">🇦🇺 澳洲</option>
+                                <option value="🇳🇿 紐西蘭">🇳🇿 紐西蘭</option>
+                                <option value="🇸🇬 新加坡">🇸🇬 新加坡</option>
+                                <option value="🇲🇾 馬來西亞">🇲🇾 馬來西亞</option>
+                                <option value="🇰🇷 韓國">🇰🇷 韓國</option>
+                                <option value="🇩🇪 德國">🇩🇪 德國</option>
+                                <option value="🇫🇷 法國">🇫🇷 法國</option>
+                                <option value="🇪🇺 歐洲其他">🇪🇺 歐洲其他</option>
+                                <option value="🌍 其他地區">🌍 其他地區</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block mb-1 font-medium">情報來源層級</label>
+                            <select id="acc-source-tier" class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                                <option value="一手首發">一手首發</option>
+                                <option value="綜合整理">綜合整理</option>
+                                <option value="搬運二傳">搬運二傳</option>
+                                <option value="匿名線報">匿名線報</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block mb-1 font-medium">立場 / 傾向</label>
+                            <select id="acc-stance" class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                                <option value="中立觀察">中立觀察</option>
+                                <option value="體制內放風">體制內放風</option>
+                                <option value="反共/異議">反共/異議</option>
+                                <option value="商業流量">商業流量</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block mb-1 font-medium">風格類型</label>
+                            <select id="acc-type" class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                                <option value="內部線人">內部線人</option>
+                                <option value="時事評論">時事評論</option>
+                                <option value="反共帳號">反共帳號</option>
+                                <option value="財經分析">財經分析</option>
+                                <option value="綜合新聞">綜合新聞</option>
+                                <option value="其他">其他</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block mb-1 font-medium">帳號網址 (選填)</label>
+                        <input id="acc-url" type="url" placeholder="https://x.com/..." class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                    </div>
+                    <div>
+                        <label class="block mb-1 font-medium">研析備註 (專長領域/黑歷史)</label>
+                        <textarea id="acc-note" rows="2" placeholder="例如：對東部戰區人事消息較準，但高層健康傳聞常翻車..." class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"></textarea>
+                    </div>
+                </div>
+            </div>
+            <div class="flex justify-end gap-2 pt-2">
+                <button onclick="closeAccountModal()" class="px-4 py-2 text-xs rounded-lg border border-slate-200 dark:border-slate-700">取消</button>
+                <button onclick="saveAccount()" class="px-4 py-2 text-xs font-semibold rounded-lg bg-blue-600 text-white hover:bg-blue-700">儲存</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 情報新增/編輯 Modal -->
+    <div id="intel-modal" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="w-full max-w-lg rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl p-6 space-y-4 max-h-[90vh] overflow-y-auto">
+            <div class="flex items-center justify-between">
+                <h3 id="intel-modal-title" class="text-base font-bold">新增情報預言紀錄</h3>
+                <button onclick="closeIntelModal()" class="p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"><i data-lucide="x" class="w-4 h-4"></i></button>
+            </div>
+            <input type="hidden" id="intel-id">
+            <div class="space-y-3 text-xs">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block mb-1 font-medium">來源帳號 *</label>
+                        <select id="intel-account" class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"></select>
+                    </div>
+                    <div>
+                        <label class="block mb-1 font-medium">主題分類</label>
+                        <select id="intel-category" class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                            <optgroup label="政法與人事">
+                                <option value="高層人事(政)">高層人事(政)</option>
+                                <option value="地方/省部人事">地方/省部人事</option>
+                                <option value="派系鬥爭/勢力清算">派系鬥爭/勢力清算</option>
+                                <option value="健康狀況/死訊">健康狀況/死訊</option>
+                            </optgroup>
+                            <optgroup label="軍事與國安">
+                                <option value="軍方/戰區人事">軍方/戰區人事</option>
+                                <option value="軍演與台海動態">軍演與台海動態</option>
+                                <option value="國安/情報系統">國安/情報系統</option>
+                            </optgroup>
+                            <optgroup label="經濟與金融">
+                                <option value="財經政策/宏觀調控">財經政策/宏觀調控</option>
+                                <option value="金融機構/債權爆雷">金融機構/債權爆雷</option>
+                                <option value="房地產/地方債">房地產/地方債</option>
+                                <option value="科技與半導體制裁">科技與半導體制裁</option>
+                            </optgroup>
+                            <optgroup label="外交與社會">
+                                <option value="外交/對外關係">外交/對外關係</option>
+                                <option value="突發事件/社會維穩">突發事件/社會維穩</option>
+                                <option value="疫情/公共衛生">疫情/公共衛生</option>
+                                <option value="其他未分類">其他未分類</option>
+                            </optgroup>
+                        </select>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block mb-1 font-medium">情報簡述 *</label>
+                    <textarea id="intel-summary" rows="3" class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"></textarea>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                        <label class="block mb-1 font-medium">發布日期 *</label>
+                        <input id="intel-pub-date" type="date" class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                    </div>
+                    <div>
+                        <label class="block mb-1 font-medium">預計驗證期限</label>
+                        <input id="intel-deadline" type="date" class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                    </div>
+                    <div>
+                        <label class="block mb-1 font-medium">官方證實日期</label>
+                        <input id="intel-verify-date" type="date" class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block mb-1 font-medium">判定結果</label>
+                        <select id="intel-verdict" class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                            <option value="待驗證">待驗證（觀察中）</option>
+                            <option value="完全命中">完全命中</option>
+                            <option value="部分命中">部分命中</option>
+                            <option value="資訊差獲利">資訊差獲利</option>
+                            <option value="完全證偽">完全證偽</option>
+                            <option value="無法判定">無法判定（黑箱數據）</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block mb-1 font-medium">原始連結 (URL)</label>
+                        <input id="intel-url" type="url" placeholder="https://x.com/..." class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block mb-1 font-medium">存證 / Archive 備份連結</label>
+                    <input id="intel-archive-url" type="url" placeholder="https://archive.today/..." class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                </div>
+            </div>
+            <div class="flex justify-end gap-2 pt-2">
+                <button onclick="closeIntelModal()" class="px-4 py-2 text-xs rounded-lg border border-slate-200 dark:border-slate-700">取消</button>
+                <button onclick="saveIntel()" class="px-4 py-2 text-xs font-semibold rounded-lg bg-blue-600 text-white hover:bg-blue-700">儲存</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 右下角 Toast 訊息 -->
+    <div id="toast" class="hidden fixed bottom-20 md:bottom-5 right-5 z-50 px-4 py-2.5 rounded-xl bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 text-xs font-semibold shadow-xl transition"></div>
+
+    <!-- 手機版底部 App 導覽列 -->
+    <nav class="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-lg border-t border-slate-200 dark:border-slate-800 flex items-center justify-around px-1 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+        <button onclick="switchTab('overview')" data-tab="overview" class="mobile-tab-btn flex flex-col items-center gap-0.5 px-2 py-1 text-[10px] font-medium transition text-slate-500">
+            <i data-lucide="layout-dashboard" class="w-5 h-5"></i>
+            <span>總覽</span>
+        </button>
+        <button onclick="switchTab('accounts')" data-tab="accounts" class="mobile-tab-btn flex flex-col items-center gap-0.5 px-2 py-1 text-[10px] font-medium transition text-slate-500">
+            <i data-lucide="users" class="w-5 h-5"></i>
+            <span>帳號</span>
+        </button>
+        <button onclick="switchTab('intel')" data-tab="intel" class="mobile-tab-btn flex flex-col items-center gap-0.5 px-2 py-1 text-[10px] font-medium transition text-slate-500">
+            <i data-lucide="database" class="w-5 h-5"></i>
+            <span>情報</span>
+        </button>
+        <button onclick="switchTab('ingest')" data-tab="ingest" class="mobile-tab-btn flex flex-col items-center gap-0.5 px-2 py-1 text-[10px] font-medium transition text-slate-500">
+            <i data-lucide="sparkles" class="w-5 h-5"></i>
+            <span>解析</span>
+        </button>
+        <button onclick="switchTab('settings')" data-tab="settings" class="mobile-tab-btn flex flex-col items-center gap-0.5 px-2 py-1 text-[10px] font-medium transition text-slate-500">
+            <i data-lucide="sliders-horizontal" class="w-5 h-5"></i>
+            <span>設定</span>
+        </button>
+    </nav>
+
+    <script>
+        // ===== 預設資料 =====
+        const DEFAULT_WEIGHTS = {
+            hit: 2,
+            partial: 1,
+            arb: 0,
+            false: -2,
+            tierA: 75,
+            tierB: 50,
+            tierC: 25
+        };
+
+        const DEFAULT_ACCOUNTS = [];
+
+        const DEFAULT_INTEL = [];
+
+        // ===== 全域狀態 =====
+        let accounts = [];
+        let intelList = [];
+        let weights = { ...DEFAULT_WEIGHTS };
+        let notionConfig = { token: '', dbA: '', dbB: '', proxy: '' };
+        let gsheetUrl = '';
+        let chartVerdict = null;
+        let chartBlackbox = null;
+
+        // ===== 工具函式 =====
+        function showToast(msg) {
+            const el = document.getElementById('toast');
+            if (!el) return;
+            el.textContent = msg;
+            el.classList.remove('hidden');
+            setTimeout(() => el.classList.add('hidden'), 2800);
+        }
+
+        function saveState() {
+            try {
+                localStorage.setItem('osint_initialized', 'true');
+                localStorage.setItem('osint_accounts', JSON.stringify(accounts));
+                localStorage.setItem('osint_intel', JSON.stringify(intelList));
+                localStorage.setItem('osint_weights', JSON.stringify(weights));
+                localStorage.setItem('osint_notion', JSON.stringify(notionConfig));
+                localStorage.setItem('osint_gsheet_url', gsheetUrl);
+            } catch (e) {
+                console.error('儲存失敗', e);
+            }
+        }
+
+        function loadState() {
+            try {
+                const rawAcc = localStorage.getItem('osint_accounts');
+                const rawIntel = localStorage.getItem('osint_intel');
+                accounts = rawAcc ? JSON.parse(rawAcc) : [];
+                intelList = rawIntel ? JSON.parse(rawIntel) : [];
+                weights = { ...DEFAULT_WEIGHTS, ...(JSON.parse(localStorage.getItem('osint_weights')) || {}) };
+                notionConfig = { token: '', dbA: '', dbB: '', proxy: '', ...(JSON.parse(localStorage.getItem('osint_notion')) || {}) };
+                gsheetUrl = localStorage.getItem('osint_gsheet_url') || '';
+            } catch (e) {
+                accounts = [];
+                intelList = [];
+                weights = { ...DEFAULT_WEIGHTS };
+            }
+        }
+
+        function toggleTheme() {
+            document.documentElement.classList.toggle('dark');
+            renderCharts();
+        }
+
+        // ===== 手動刷新 / 同步資料 =====
+        async function refreshApp() {
+            const icon = document.getElementById('icon-refresh-app');
+            if (icon) icon.classList.add('animate-spin');
+
+            try {
+                // 若有設定 Google 試算表同步網址，優先從雲端拉取最新資料
+                if (gsheetUrl) {
+                    await syncFromGoogleSheet();
+                } else {
+                    loadState();
+                    populateAccountSelects();
+                    loadSettingsUI();
+                    renderOverview();
+                    renderAccounts();
+                    renderIntel();
+                    showToast('畫面與資料已重新整理');
+                }
+            } catch (e) {
+                showToast('重新整理失敗：' + e.message);
+            } finally {
+                setTimeout(() => {
+                    if (icon) icon.classList.remove('animate-spin');
+                }, 500);
+            }
+        }
+
+        function toggleExportMenu() {
+            document.getElementById('export-menu').classList.toggle('hidden');
+        }
+
+        document.addEventListener('click', (e) => {
+            const menu = document.getElementById('export-menu');
+            if (menu && !e.target.closest('#export-menu') && !e.target.closest('button[onclick="toggleExportMenu()"]')) {
+                menu.classList.add('hidden');
+            }
+        });
+
+        function switchTab(tabId) {
+            document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+            const target = document.getElementById(`tab-${tabId}`);
+            if (target) target.classList.remove('hidden');
+
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                const active = btn.dataset.tab === tabId;
+                btn.classList.toggle('border-blue-500', active);
+                btn.classList.toggle('text-blue-600', active);
+                btn.classList.toggle('dark:text-blue-400', active);
+                btn.classList.toggle('border-transparent', !active);
+                btn.classList.toggle('text-slate-500', !active);
+            });
+
+            document.querySelectorAll('.mobile-tab-btn').forEach(btn => {
+                const active = btn.dataset.tab === tabId;
+                btn.classList.toggle('text-blue-600', active);
+                btn.classList.toggle('dark:text-blue-400', active);
+                btn.classList.toggle('text-slate-500', !active);
+            });
+
+            if (tabId === 'overview') renderOverview();
+            if (tabId === 'accounts') renderAccounts();
+            if (tabId === 'intel') renderIntel();
+        }
+
+        // ===== 核心計分邏輯 =====
+        function calcAccountStats(accId) {
+            const items = intelList.filter(i => i.accountId === accId);
+            const total = items.length;
+            let validCount = 0;
+            let blackboxCount = 0;
+            let score = 0;
+
+            items.forEach(i => {
+                if (i.verdict === '完全命中') { validCount++; score += Number(weights.hit); }
+                else if (i.verdict === '部分命中') { validCount++; score += Number(weights.partial); }
+                else if (i.verdict === '資訊差獲利') { validCount++; score += Number(weights.arb); }
+                else if (i.verdict === '完全證偽') { validCount++; score += Number(weights.false); }
+                else if (i.verdict === '無法判定') { blackboxCount++; }
+            });
+
+            const maxScore = Math.max(Number(weights.hit), 1);
+            const winRate = validCount > 0 ? Math.max(0, Math.min(100, Math.round((score / (validCount * maxScore)) * 100))) : 0;
+            const blackboxRate = total > 0 ? Math.round((blackboxCount / total) * 100) : 0;
+
+            let tier = '待評估';
+            let tierClass = 'bg-slate-500/15 text-slate-400';
+            if (validCount > 0) {
+                if (winRate >= weights.tierA) { tier = '甲等'; tierClass = 'bg-emerald-500/15 text-emerald-500 border border-emerald-500/30'; }
+                else if (winRate >= weights.tierB) { tier = '乙等'; tierClass = 'bg-blue-500/15 text-blue-500 border border-blue-500/30'; }
+                else if (winRate >= weights.tierC) { tier = '丙等'; tierClass = 'bg-amber-500/15 text-amber-500 border border-amber-500/30'; }
+                else { tier = '丁等'; tierClass = 'bg-rose-500/15 text-rose-500 border border-rose-500/30'; }
+            }
+
+            return { total, validCount, blackboxCount, blackboxRate, score, winRate, tier, tierClass };
+        }
+
+        function isOverdue(item) {
+            if (item.verdict !== '待驗證' || !item.deadline) return false;
+            const today = new Date().toISOString().slice(0, 10);
+            return item.deadline < today;
+        }
+
+        function calcLeadDays(item) {
+            if (!item.pubDate || !item.verifyDate) return '-';
+            const d1 = new Date(item.pubDate);
+            const d2 = new Date(item.verifyDate);
+            const diff = Math.round((d2 - d1) / (1000 * 60 * 60 * 24));
+            return isNaN(diff) ? '-' : `${diff} 天`;
+        }
+
+        // ===== 渲染函式 =====
+        function populateAccountSelects() {
+            const selects = ['filter-account', 'intel-account', 'ingest-account'];
+            selects.forEach(id => {
+                const el = document.getElementById(id);
+                if (!el) return;
+                const current = el.value;
+                el.innerHTML = id === 'filter-account' ? '<option value="">所有帳號</option>' : '';
+                accounts.forEach(a => {
+                    const opt = document.createElement('option');
+                    opt.value = a.id;
+                    opt.textContent = `${a.name} (${a.handle || a.platform})`;
+                    el.appendChild(opt);
+                });
+                el.value = current;
+            });
+        }
+
+        function renderOverview() {
+            const totalAcc = accounts.length;
+            let tierACount = 0;
+            accounts.forEach(a => { if (calcAccountStats(a.id).tier === '甲等') tierACount++; });
+
+            const totalIntel = intelList.length;
+            let validTotal = 0;
+            let blackboxTotal = 0;
+            let scoreTotal = 0;
+            let overdueCount = 0;
+
+            intelList.forEach(i => {
+                if (i.verdict === '完全命中') { validTotal++; scoreTotal += Number(weights.hit); }
+                else if (i.verdict === '部分命中') { validTotal++; scoreTotal += Number(weights.partial); }
+                else if (i.verdict === '資訊差獲利') { validTotal++; scoreTotal += Number(weights.arb); }
+                else if (i.verdict === '完全證偽') { validTotal++; scoreTotal += Number(weights.false); }
+                else if (i.verdict === '無法判定') { blackboxTotal++; }
+                if (isOverdue(i)) overdueCount++;
+            });
+
+            const maxScore = Math.max(Number(weights.hit), 1);
+            const overallWinRate = validTotal > 0 ? Math.max(0, Math.min(100, Math.round((scoreTotal / (validTotal * maxScore)) * 100))) : 0;
+            const blackboxRate = totalIntel > 0 ? Math.round((blackboxTotal / totalIntel) * 100) : 0;
+
+            document.getElementById('kpi-accounts').textContent = totalAcc;
+            document.getElementById('kpi-tier-a').textContent = tierACount;
+            document.getElementById('kpi-total-intel').textContent = totalIntel;
+            document.getElementById('kpi-valid-intel').textContent = validTotal;
+            document.getElementById('kpi-win-rate').textContent = `${overallWinRate}%`;
+            document.getElementById('kpi-blackbox-rate').textContent = `${blackboxRate}%`;
+            document.getElementById('kpi-overdue').textContent = overdueCount;
+
+            // 高優先級戰略預警動態
+            const alertBox = document.getElementById('high-priority-alerts');
+            const alertItems = intelList.filter(i => {
+                const st = calcAccountStats(i.accountId);
+                return (st.tier === '甲等' && i.verdict === '待驗證') || isOverdue(i);
+            });
+
+            if (alertItems.length === 0) {
+                alertBox.innerHTML = `<div class="text-xs text-slate-400 text-center py-8">目前無甲等待驗證或已逾期之高優先級情報</div>`;
+            } else {
+                alertBox.innerHTML = alertItems.map(i => {
+                    const acc = accounts.find(a => a.id === i.accountId) || { name: '未知帳號' };
+                    const overdue = isOverdue(i);
+                    return `
+                        <div class="p-3 rounded-xl border ${overdue ? 'border-rose-500/40 bg-rose-500/5' : 'border-emerald-500/30 bg-emerald-500/5'} space-y-1.5">
+                            <div class="flex items-center justify-between text-[11px]">
+                                <span class="font-bold">${acc.name}</span>
+                                <span class="px-1.5 py-0.5 rounded ${overdue ? 'bg-rose-500 text-white' : 'bg-emerald-500 text-white'} font-semibold">${overdue ? '已逾期未驗證' : '甲等預警'}</span>
+                            </div>
+                            <p class="text-xs leading-relaxed">${i.summary || ''}</p>
+                            <div class="text-[10px] text-slate-400 flex justify-between">
+                                <span>${i.category}</span>
+                                <span>期限：${i.deadline || '未設定'}</span>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            renderCharts();
+        }
+
+        function renderCharts() {
+            const isDark = document.documentElement.classList.contains('dark');
+            const textColor = isDark ? '#cbd5e1' : '#334155';
+            const gridColor = isDark ? 'rgba(148,163,184,0.12)' : 'rgba(148,163,184,0.25)';
+
+            const counts = { '完全命中': 0, '部分命中': 0, '資訊差獲利': 0, '完全證偽': 0, '待驗證': 0, '無法判定': 0 };
+            intelList.forEach(i => { if (counts[i.verdict] !== undefined) counts[i.verdict]++; });
+
+            const ctx1 = document.getElementById('chart-verdict-dist');
+            if (ctx1) {
+                if (chartVerdict) chartVerdict.destroy();
+                chartVerdict = new Chart(ctx1, {
+                    type: 'doughnut',
+                    data: {
+                        labels: Object.keys(counts),
+                        datasets: [{
+                            data: Object.values(counts),
+                            backgroundColor: ['#10b981', '#3b82f6', '#6366f1', '#f43f5e', '#94a3b8', '#f59e0b'],
+                            borderWidth: 0
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: { legend: { position: 'bottom', labels: { color: textColor, font: { size: 11 }, boxWidth: 10 } } }
+                    }
+                });
+            }
+
+            const ctx2 = document.getElementById('chart-account-blackbox');
+            if (ctx2) {
+                if (chartBlackbox) chartBlackbox.destroy();
+                chartBlackbox = new Chart(ctx2, {
+                    type: 'bar',
+                    data: {
+                        labels: accounts.map(a => a.name),
+                        datasets: [{
+                            label: '黑箱佔比 (%)',
+                            data: accounts.map(a => calcAccountStats(a.id).blackboxRate),
+                            backgroundColor: '#f59e0b',
+                            borderRadius: 6
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        scales: {
+                            y: { beginAtZero: true, max: 100, ticks: { color: textColor }, grid: { color: gridColor } },
+                            x: { ticks: { color: textColor }, grid: { display: false } }
+                        },
+                        plugins: { legend: { display: false } }
+                    }
+                });
+            }
+        }
+
+        function renderAccounts() {
+            const tbody = document.getElementById('accounts-table-body');
+            if (!tbody) return;
+            tbody.innerHTML = accounts.map(a => {
+                const st = calcAccountStats(a.id);
+                return `
+                    <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition">
+                        <td class="px-4 py-3">
+                            <div class="font-bold flex items-center gap-1.5">
+                                ${a.name}
+                                ${a.region ? `<span class="text-[10px] font-normal px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-500">${a.region}</span>` : ''}
+                            </div>
+                            <div class="text-[11px] text-slate-400">${a.handle || ''}</div>
+                            ${a.note ? `<div class="text-[10px] text-slate-500 mt-1 max-w-[200px] truncate" title="${a.note}">備註：${a.note}</div>` : ''}
+                        </td>
+                        <td class="px-4 py-3">
+                            <div>${a.platform}</div>
+                            <div class="text-[11px] text-slate-400">${a.type}${a.sourceTier ? ' · ' + a.sourceTier : ''}</div>
+                            ${a.stance ? `<div class="text-[10px] text-indigo-400 mt-0.5">${a.stance}</div>` : ''}
+                        </td>
+                        <td class="px-4 py-3 text-right font-mono">${Number(a.followers || 0).toLocaleString()}</td>
+                        <td class="px-4 py-3 text-center">${st.validCount} / ${st.total}</td>
+                        <td class="px-4 py-3 text-center font-bold">${st.score}</td>
+                        <td class="px-4 py-3 text-center font-bold">${st.validCount > 0 ? st.winRate + '%' : '-'}</td>
+                        <td class="px-4 py-3 text-center"><span class="px-2 py-0.5 rounded-full text-[11px] font-semibold ${st.tierClass}">${st.tier}</span></td>
+                        <td class="px-4 py-3 text-right space-x-1">
+                            <button onclick="openAccountModal('${a.id}')" class="p-1.5 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700" title="編輯"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
+                            <button onclick="deleteAccount('${a.id}')" class="p-1.5 rounded-lg hover:bg-rose-500/20 text-rose-500" title="刪除"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+            lucide.createIcons();
+        }
+
+        function verdictBadge(v) {
+            const map = {
+                '完全命中': 'bg-emerald-500/15 text-emerald-500',
+                '部分命中': 'bg-blue-500/15 text-blue-500',
+                '資訊差獲利': 'bg-indigo-500/15 text-indigo-400',
+                '完全證偽': 'bg-rose-500/15 text-rose-500',
+                '待驗證': 'bg-slate-500/15 text-slate-400',
+                '無法判定': 'bg-amber-500/15 text-amber-500'
+            };
+            return `<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold whitespace-nowrap ${map[v] || ''}">${v}</span>`;
+        }
+
+        function renderIntel() {
+            const tbody = document.getElementById('intel-table-body');
+            if (!tbody) return;
+            const fAcc = document.getElementById('filter-account')?.value || '';
+            const fVer = document.getElementById('filter-verdict')?.value || '';
+            const fKey = (document.getElementById('filter-search')?.value || '').toLowerCase();
+
+            const filtered = intelList.filter(i => {
+                if (fAcc && i.accountId !== fAcc) return false;
+                if (fVer && i.verdict !== fVer) return false;
+                if (fKey && !(i.summary || '').toLowerCase().includes(fKey) && !(i.category || '').toLowerCase().includes(fKey)) return false;
+                return true;
+            });
+
+            tbody.innerHTML = filtered.map(i => {
+                const acc = accounts.find(a => a.id === i.accountId) || { name: '未知' };
+                const overdue = isOverdue(i);
+                return `
+                    <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition">
+                        <td class="px-4 py-3 whitespace-nowrap">
+                            <div>${i.pubDate || '-'}</div>
+                            <div class="text-[11px] ${overdue ? 'text-rose-500 font-bold' : 'text-slate-400'}">期限: ${i.deadline || '-'}${overdue ? ' (逾期)' : ''}</div>
+                        </td>
+                        <td class="px-4 py-3 font-medium whitespace-nowrap">${acc.name}</td>
+                        <td class="px-4 py-3 whitespace-nowrap"><span class="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-[11px]">${i.category}</span></td>
+                        <td class="px-4 py-3">
+                            <p class="leading-relaxed">${i.summary || ''}</p>
+                            <div class="flex gap-3 mt-1 text-[11px]">
+                                ${i.url ? `<a href="${i.url}" target="_blank" class="text-blue-500 hover:underline">原始貼文 ↗</a>` : ''}
+                                ${i.archiveUrl ? `<a href="${i.archiveUrl}" target="_blank" class="text-amber-500 hover:underline">Archive 存證 ↗</a>` : ''}
+                            </div>
+                        </td>
+                        <td class="px-4 py-3 text-center">${verdictBadge(i.verdict)}</td>
+                        <td class="px-4 py-3 text-center whitespace-nowrap font-mono">${calcLeadDays(i)}</td>
+                        <td class="px-4 py-3 text-right space-x-1 whitespace-nowrap">
+                            <button onclick="openIntelModal('${i.id}')" class="p-1.5 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700" title="編輯"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
+                            <button onclick="deleteIntel('${i.id}')" class="p-1.5 rounded-lg hover:bg-rose-500/20 text-rose-500" title="刪除"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                        </td>
+                    </tr>
+                `;
+            }).join('') || `<tr><td colspan="7" class="px-4 py-8 text-center text-slate-400">查無符合條件的情報紀錄</td></tr>`;
+            lucide.createIcons();
+        }
+
+        // ===== CRUD：帳號 =====
+        function openAccountModal(id = '') {
+            document.getElementById('account-modal').classList.remove('hidden');
+            if (id) {
+                const a = accounts.find(x => x.id === id);
+                document.getElementById('account-modal-title').textContent = '編輯情資源帳號';
+                document.getElementById('acc-id').value = a.id;
+                document.getElementById('acc-name').value = a.name;
+                document.getElementById('acc-handle').value = a.handle || '';
+                document.getElementById('acc-followers').value = a.followers || 0;
+                document.getElementById('acc-platform').value = a.platform || 'X / Twitter';
+                document.getElementById('acc-type').value = a.type || '時事評論';
+                document.getElementById('acc-source-tier').value = a.sourceTier || '綜合整理';
+                document.getElementById('acc-stance').value = a.stance || '中立觀察';
+                document.getElementById('acc-region').value = a.region || '';
+                document.getElementById('acc-url').value = a.url || '';
+                document.getElementById('acc-note').value = a.note || '';
+            } else {
+                document.getElementById('account-modal-title').textContent = '新增情資源帳號';
+                document.getElementById('acc-id').value = '';
+                document.getElementById('acc-name').value = '';
+                document.getElementById('acc-handle').value = '';
+                document.getElementById('acc-followers').value = 10000;
+                document.getElementById('acc-source-tier').value = '一手首發';
+                document.getElementById('acc-stance').value = '中立觀察';
+                document.getElementById('acc-region').value = '';
+                document.getElementById('acc-url').value = '';
+                document.getElementById('acc-note').value = '';
+            }
+        }
+        function closeAccountModal() { document.getElementById('account-modal').classList.add('hidden'); }
+
+        function saveAccount() {
+            const name = document.getElementById('acc-name').value.trim();
+            if (!name) return showToast('請輸入帳號名稱');
+            const id = document.getElementById('acc-id').value;
+            const obj = {
+                id: id || 'acc-' + Date.now(),
+                name,
+                handle: document.getElementById('acc-handle').value.trim(),
+                followers: Number(document.getElementById('acc-followers').value) || 0,
+                platform: document.getElementById('acc-platform').value,
+                type: document.getElementById('acc-type').value,
+                sourceTier: document.getElementById('acc-source-tier').value,
+                stance: document.getElementById('acc-stance').value,
+                region: document.getElementById('acc-region').value.trim(),
+                url: document.getElementById('acc-url').value.trim(),
+                note: document.getElementById('acc-note').value.trim()
+            };
+            if (id) {
+                const idx = accounts.findIndex(x => x.id === id);
+                if (idx >= 0) accounts[idx] = obj;
+            } else {
+                accounts.push(obj);
+            }
+            saveState();
+            populateAccountSelects();
+            renderAccounts();
+            renderOverview();
+            closeAccountModal();
+            showToast('帳號已儲存');
+        }
+
+        function deleteAccount(id) {
+            accounts = accounts.filter(a => a.id !== id);
+            intelList = intelList.filter(i => i.accountId !== id);
+            saveState();
+            populateAccountSelects();
+            renderAccounts();
+            renderOverview();
+            showToast('已刪除帳號與相關情報');
+        }
+
+        // ===== CRUD：情報 =====
+        function openIntelModal(id = '') {
+            populateAccountSelects();
+            document.getElementById('intel-modal').classList.remove('hidden');
+            if (id) {
+                const i = intelList.find(x => x.id === id);
+                document.getElementById('intel-modal-title').textContent = '編輯情報預言紀錄';
+                document.getElementById('intel-id').value = i.id;
+                document.getElementById('intel-account').value = i.accountId;
+                document.getElementById('intel-category').value = i.category;
+                document.getElementById('intel-summary').value = i.summary;
+                document.getElementById('intel-pub-date').value = i.pubDate || '';
+                document.getElementById('intel-deadline').value = i.deadline || '';
+                document.getElementById('intel-verify-date').value = i.verifyDate || '';
+                document.getElementById('intel-verdict').value = i.verdict || '待驗證';
+                document.getElementById('intel-url').value = i.url || '';
+                document.getElementById('intel-archive-url').value = i.archiveUrl || '';
+            } else {
+                document.getElementById('intel-modal-title').textContent = '新增情報預言紀錄';
+                document.getElementById('intel-id').value = '';
+                document.getElementById('intel-summary').value = '';
+                document.getElementById('intel-pub-date').value = new Date().toISOString().slice(0, 10);
+                document.getElementById('intel-deadline').value = '';
+                document.getElementById('intel-verify-date').value = '';
+                document.getElementById('intel-verdict').value = '待驗證';
+                document.getElementById('intel-url').value = '';
+                document.getElementById('intel-archive-url').value = '';
+            }
+        }
+        function closeIntelModal() { document.getElementById('intel-modal').classList.add('hidden'); }
+
+        function saveIntel() {
+            const summary = document.getElementById('intel-summary').value.trim();
+            if (!summary) return showToast('請輸入情報簡述');
+            const id = document.getElementById('intel-id').value;
+            const obj = {
+                id: id || 'int-' + Date.now(),
+                accountId: document.getElementById('intel-account').value,
+                category: document.getElementById('intel-category').value,
+                summary,
+                pubDate: document.getElementById('intel-pub-date').value,
+                deadline: document.getElementById('intel-deadline').value,
+                verifyDate: document.getElementById('intel-verify-date').value,
+                verdict: document.getElementById('intel-verdict').value,
+                url: document.getElementById('intel-url').value.trim(),
+                archiveUrl: document.getElementById('intel-archive-url').value.trim()
+            };
+            if (id) {
+                const idx = intelList.findIndex(x => x.id === id);
+                if (idx >= 0) intelList[idx] = obj;
+            } else {
+                intelList.unshift(obj);
+            }
+            saveState();
+            renderIntel();
+            renderAccounts();
+            renderOverview();
+            closeIntelModal();
+            showToast('情報紀錄已儲存');
+        }
+
+        function deleteIntel(id) {
+            intelList = intelList.filter(i => i.id !== id);
+            saveState();
+            renderIntel();
+            renderAccounts();
+            renderOverview();
+            showToast('已刪除情報紀錄');
+        }
+
+        // ===== 快速貼上解析 =====
+        function parseIngestText() {
+            const text = document.getElementById('ingest-text').value.trim();
+            const url = document.getElementById('ingest-url').value.trim();
+            const accId = document.getElementById('ingest-account').value;
+            if (!text) return showToast('請先貼上貼文全文');
+
+            let category = '高層人事(政)';
+            if (/省長|書記|市長|地方|省部/.test(text)) category = '地方/省部人事';
+            else if (/落馬|審查|雙開|清算|派系|貪腐|紀委/.test(text)) category = '派系鬥爭/勢力清算';
+            else if (/死|去世|病危|不治|中風|住院|搶救/.test(text)) category = '健康狀況/死訊';
+            else if (/軍演|台海|越過中線|圍台|航母|導彈/.test(text)) category = '軍演與台海動態';
+            else if (/軍|戰區|將領|上將|中將|國防/.test(text)) category = '軍方/戰區人事';
+            else if (/國安|間諜|特務|情報|滲透/.test(text)) category = '國安/情報系統';
+            else if (/銀行|擠兌|爆雷|金融|信託|券商/.test(text)) category = '金融機構/債權爆雷';
+            else if (/房地產|樓市|爛尾|恆大|碧桂園|地方債|城投/.test(text)) category = '房地產/地方債';
+            else if (/晶片|半導體|制裁|光刻機|輝達|科技/.test(text)) category = '科技與半導體制裁';
+            else if (/降息|降準|財政|國常會|GDP|經濟|通縮|關稅/.test(text)) category = '財經政策/宏觀調控';
+            else if (/外交|大使|峰會|訪問|會晤|中美|俄烏/.test(text)) category = '外交/對外關係';
+            else if (/抗議|維穩|白紙|爆炸|火災|遊行|群體/.test(text)) category = '突發事件/社會維穩';
+            else if (/疫情|病毒|疫苗|醫院|肺炎|公衛/.test(text)) category = '疫情/公共衛生';
+
+            openIntelModal();
+            document.getElementById('intel-account').value = accId;
+            document.getElementById('intel-category').value = category;
+            document.getElementById('intel-summary').value = text.slice(0, 120) + (text.length > 120 ? '...' : '');
+            document.getElementById('intel-url').value = url;
+            showToast('已完成初步解析，請確認後儲存');
+        }
+
+        // ===== 截圖 AI 辨識（Gemini Vision API）=====
+        async function handleScreenshotUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const statusEl = document.getElementById('ocr-status');
+            const previewEl = document.getElementById('ocr-preview');
+            const btnEl = document.getElementById('btn-ocr-upload');
+
+            const reader = new FileReader();
+            reader.onload = async (e) => {
+                const dataUrl = e.target.result;
+                previewEl.src = dataUrl;
+                previewEl.classList.remove('hidden');
+
+                const base64Data = dataUrl.split(',')[1];
+                const mimeType = file.type || 'image/png';
+
+                statusEl.textContent = '正在透過 AI 辨識截圖中的帳號、日期與情報內容...';
+                statusEl.classList.add('text-emerald-600', 'dark:text-emerald-400');
+                btnEl.disabled = true;
+
+                try {
+                    const prompt = `你是一個 OSINT 情報結構化助手。請辨識這張社群媒體（X/Twitter、Threads、Telegram 等）貼文截圖，提取以下資訊並嚴格以 JSON 格式回傳：
+{
+  "accountName": "發文帳號顯示名稱（若無則留空）",
+  "handle": "帳號ID，例如 @xxx（若無則留空）",
+  "pubDate": "發布日期 YYYY-MM-DD（若無則留空）",
+  "summary": "剝離情緒評論後的具體情報／預言簡述（繁體中文，120字內）",
+  "category": "從以下選一個最適合的：高層人事(政)、地方/省部人事、派系鬥爭/勢力清算、健康狀況/死訊、軍方/戰區人事、軍演與台海動態、國安/情報系統、財經政策/宏觀調控、金融機構/債權爆雷、房地產/地方債、科技與半導體制裁、外交/對外關係、突發事件/社會維穩、疫情/公共衛生、其他未分類"
+}`;
+                    const apiKey = "";
+                    const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+                    const payload = {
+                        contents: [{
+                            role: "user",
+                            parts: [
+                                { text: prompt },
+                                { inlineData: { mimeType, data: base64Data } }
+                            ]
+                        }],
+                        generationConfig: { responseMimeType: "application/json" }
+                    };
+
+                    const res = await fetch(apiUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+                    const result = await res.json();
+                    const text = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+                    if (!text) throw new Error('未能取得 AI 辨識結果');
+
+                    const parsed = JSON.parse(text);
+                    // 嘗試比對現有帳號
+                    let matchedAcc = accounts.find(a =>
+                        (parsed.handle && a.handle && a.handle.toLowerCase() === parsed.handle.toLowerCase()) ||
+                        (parsed.accountName && a.name.includes(parsed.accountName))
+                    );
+
+                    // 若無符合帳號且有辨識出名稱，自動建立
+                    if (!matchedAcc && parsed.accountName) {
+                        matchedAcc = {
+                            id: 'acc-' + Date.now(),
+                            name: parsed.accountName,
+                            handle: parsed.handle || '',
+                            platform: 'X / Twitter',
+                            type: '時事評論',
+                            followers: 0,
+                            region: ''
+                        };
+                        accounts.push(matchedAcc);
+                        saveState();
+                        populateAccountSelects();
+                        renderAccounts();
+                    }
+
+                    openIntelModal();
+                    if (matchedAcc) document.getElementById('intel-account').value = matchedAcc.id;
+                    if (parsed.category) document.getElementById('intel-category').value = parsed.category;
+                    if (parsed.summary) document.getElementById('intel-summary').value = parsed.summary;
+                    if (parsed.pubDate) document.getElementById('intel-pub-date').value = parsed.pubDate;
+
+                    statusEl.textContent = '辨識完成！已自動帶入情報表單，請確認後按儲存。';
+                    showToast('截圖辨識成功，已帶入表單！');
+                } catch (err) {
+                    statusEl.textContent = '辨識失敗：' + err.message + '（若是直接開 GitHub Pages 靜態網頁，需搭配 API Key 使用）';
+                    statusEl.classList.remove('text-emerald-600', 'dark:text-emerald-400');
+                    statusEl.classList.add('text-rose-500');
+                    showToast('截圖辨識失敗');
+                } finally {
+                    btnEl.disabled = false;
+                    event.target.value = '';
+                }
+            };
+            reader.readAsDataURL(file);
+        }
+
+        // ===== 設定：權重與 Notion =====
+        function loadSettingsUI() {
+            document.getElementById('w-hit').value = weights.hit;
+            document.getElementById('w-partial').value = weights.partial;
+            document.getElementById('w-arb').value = weights.arb;
+            document.getElementById('w-false').value = weights.false;
+            document.getElementById('t-a').value = weights.tierA;
+            document.getElementById('t-b').value = weights.tierB;
+            document.getElementById('t-c').value = weights.tierC;
+
+            document.getElementById('notion-token').value = notionConfig.token || '';
+            document.getElementById('notion-db-a').value = notionConfig.dbA || '';
+            document.getElementById('notion-db-b').value = notionConfig.dbB || '';
+            document.getElementById('notion-proxy').value = notionConfig.proxy || '';
+            const gEl = document.getElementById('gsheet-url');
+            if (gEl) gEl.value = gsheetUrl || '';
+        }
+
+        function saveWeights() {
+            weights = {
+                hit: Number(document.getElementById('w-hit').value) || 0,
+                partial: Number(document.getElementById('w-partial').value) || 0,
+                arb: Number(document.getElementById('w-arb').value) || 0,
+                false: Number(document.getElementById('w-false').value) || 0,
+                tierA: Number(document.getElementById('t-a').value) || 75,
+                tierB: Number(document.getElementById('t-b').value) || 50,
+                tierC: Number(document.getElementById('t-c').value) || 25
+            };
+            saveState();
+            renderOverview();
+            renderAccounts();
+            renderIntel();
+            showToast('已套用自訂權重並完成全站重算');
+        }
+
+        function resetWeights() {
+            weights = { ...DEFAULT_WEIGHTS };
+            saveState();
+            loadSettingsUI();
+            renderOverview();
+            renderAccounts();
+            renderIntel();
+            showToast('已恢復預設權重與門檻');
+        }
+
+        function saveNotionConfig() {
+            notionConfig = {
+                token: document.getElementById('notion-token').value.trim(),
+                dbA: document.getElementById('notion-db-a').value.trim(),
+                dbB: document.getElementById('notion-db-b').value.trim(),
+                proxy: document.getElementById('notion-proxy').value.trim()
+            };
+            saveState();
+            showToast('Notion 串接設定已儲存');
+        }
+
+        // ===== Google 試算表雲端同步 =====
+        const GAS_SCRIPT_TEMPLATE = `function doGet(e) {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sheet = ss.getSheetByName('OSINT_DB') || ss.insertSheet('OSINT_DB');
+  var raw = sheet.getRange('A1').getValue();
+  var output = raw ? raw : JSON.stringify({ accounts: [], intelList: [], weights: null });
+  return ContentService.createTextOutput(output).setMimeType(ContentService.MimeType.JSON);
+}
+
+function doPost(e) {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sheet = ss.getSheetByName('OSINT_DB') || ss.insertSheet('OSINT_DB');
+  var content = e.postData.contents;
+  sheet.getRange('A1').setValue(content);
+  return ContentService.createTextOutput(JSON.stringify({ status: 'ok' })).setMimeType(ContentService.MimeType.JSON);
+}`;
+
+        function copyGasCode() {
+            const ta = document.createElement('textarea');
+            ta.value = GAS_SCRIPT_TEMPLATE;
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            document.body.removeChild(ta);
+            showToast('已複製 Google Apps Script 程式碼！');
+        }
+
+        function saveGsheetUrl() {
+            gsheetUrl = document.getElementById('gsheet-url').value.trim();
+            saveState();
+            showToast('Google 試算表同步網址已儲存');
+        }
+
+        async function syncToGoogleSheet() {
+            if (!gsheetUrl) {
+                gsheetUrl = (document.getElementById('gsheet-url')?.value || '').trim();
+                saveState();
+            }
+            if (!gsheetUrl) return showToast('請先填入 Google Apps Script 網址');
+            showToast('正在上傳至 Google 試算表...');
+            try {
+                const payload = JSON.stringify({ accounts, intelList, weights, updatedAt: new Date().toISOString() });
+                await fetch(gsheetUrl, {
+                    method: 'POST',
+                    mode: 'no-cors',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: payload
+                });
+                showToast('已上傳同步至 Google 試算表！');
+            } catch (err) {
+                showToast('上傳失敗：' + err.message);
+            }
+        }
+
+        async function syncFromGoogleSheet() {
+            if (!gsheetUrl) {
+                gsheetUrl = (document.getElementById('gsheet-url')?.value || '').trim();
+                saveState();
+            }
+            if (!gsheetUrl) return showToast('請先填入 Google Apps Script 網址');
+            showToast('正在從雲端載入資料...');
+            try {
+                const res = await fetch(gsheetUrl + '?t=' + Date.now());
+                const data = await res.json();
+                if (Array.isArray(data.accounts) && Array.isArray(data.intelList)) {
+                    accounts = data.accounts;
+                    intelList = data.intelList;
+                    if (data.weights) weights = { ...DEFAULT_WEIGHTS, ...data.weights };
+                    saveState();
+                    populateAccountSelects();
+                    loadSettingsUI();
+                    renderOverview();
+                    renderAccounts();
+                    renderIntel();
+                    showToast('已成功從 Google 試算表同步最新資料！');
+                } else {
+                    showToast('雲端試算表目前還沒有資料，請先點「上傳覆蓋至雲端」');
+                }
+            } catch (err) {
+                showToast('載入失敗，請確認網址與部署權限（須設為所有人）');
+            }
+        }
+
+        // ===== 匯出與匯入 =====
+        function downloadFile(filename, content, mimeType) {
+            const blob = new Blob([content], { type: mimeType });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+
+        function csvCell(val) {
+            const str = String(val ?? '');
+            return `"${str.replace(/"/g, '""')}"`;
+        }
+
+        function exportData(type) {
+            try {
+                if (type === 'json') {
+                    const payload = JSON.stringify({ accounts, intelList, weights, exportedAt: new Date().toISOString() }, null, 2);
+                    downloadFile('osint_backup.json', payload, 'application/json;charset=utf-8');
+                    showToast('已匯出完整 JSON 備份');
+                } else if (type === 'accounts-csv') {
+                    // 依 Notion「資料庫 A-【OSINT】頻道帳號主表」格式匯出
+                    const header = [
+                        '頻道名稱',
+                        '所屬平台',
+                        '帳號網址',
+                        '粉絲/追蹤數',
+                        '風格類型',
+                        '情報來源層級',
+                        '立場/傾向',
+                        '背景/地區',
+                        '總預測樣本數',
+                        '有效驗證次數',
+                        '加權勝率 (%)',
+                        '目前可信度評等',
+                        '關聯情報紀錄',
+                        '備註'
+                    ];
+                    const rows = accounts.map(a => {
+                        const st = calcAccountStats(a.id);
+                        const accUrl = a.url || (a.handle ? `https://x.com/${a.handle.replace(/^@/, '')}` : '');
+                        const relatedIntel = intelList
+                            .filter(i => i.accountId === a.id)
+                            .map(i => (i.summary || '').slice(0, 20))
+                            .join(' | ');
+                        return [
+                            a.name,
+                            a.platform,
+                            accUrl,
+                            a.followers || 0,
+                            a.type,
+                            a.sourceTier || '',
+                            a.stance || '',
+                            a.region || '',
+                            st.total,
+                            st.validCount,
+                            st.validCount > 0 ? st.winRate : 0,
+                            st.tier,
+                            relatedIntel,
+                            a.note || ''
+                        ].map(csvCell).join(',');
+                    });
+                    downloadFile('資料庫A-【OSINT】頻道帳號主表.csv', '\uFEFF' + [header.join(','), ...rows].join('\n'), 'text/csv;charset=utf-8');
+                    showToast('已匯出資料庫A (Notion 格式 CSV)');
+                } else if (type === 'intel-csv') {
+                    // 依 Notion「資料庫 B-【OSINT】情報預言明細表」格式匯出
+                    const header = [
+                        '情報簡述',
+                        '原始連結',
+                        '來源帳號',
+                        '主題領域',
+                        '發布日期',
+                        '是否可驗證',
+                        '驗證類型',
+                        '判定結果',
+                        '單筆得分',
+                        '官方證實日期',
+                        '提前量 (天)',
+                        '驗證依據 / 官方新聞連結'
+                    ];
+                    const getSingleScore = (v) => {
+                        if (v === '完全命中') return weights.hit;
+                        if (v === '部分命中') return weights.partial;
+                        if (v === '資訊差獲利') return weights.arb;
+                        if (v === '完全證偽') return weights.false;
+                        return '';
+                    };
+                    const getLeadNumber = (item) => {
+                        if (!item.pubDate || !item.verifyDate) return '';
+                        const diff = Math.round((new Date(item.verifyDate) - new Date(item.pubDate)) / (1000 * 60 * 60 * 24));
+                        return isNaN(diff) ? '' : diff;
+                    };
+                    const rows = intelList.map(i => {
+                        const acc = accounts.find(a => a.id === i.accountId) || { name: '未知' };
+                        const verifiable = i.verdict === '無法判定' ? '否' : '是';
+                        const verifyType = i.verdict === '無法判定' ? '不可證偽模糊言論' : '1-具體名單/職位/時間';
+                        return [
+                            i.summary,
+                            i.url || '',
+                            acc.name,
+                            i.category,
+                            i.pubDate || '',
+                            verifiable,
+                            verifyType,
+                            i.verdict,
+                            getSingleScore(i.verdict),
+                            i.verifyDate || '',
+                            getLeadNumber(i),
+                            i.archiveUrl || ''
+                        ].map(csvCell).join(',');
+                    });
+                    downloadFile('資料庫B-【OSINT】情報預言明細表.csv', '\uFEFF' + [header.join(','), ...rows].join('\n'), 'text/csv;charset=utf-8');
+                    showToast('已匯出資料庫B (Notion 格式 CSV)');
+                } else if (type === 'notion-json') {
+                    const notionPayload = {
+                        databaseA_id: notionConfig.dbA || '未設定',
+                        databaseB_id: notionConfig.dbB || '未設定',
+                        accounts: accounts.map(a => ({ name: a.name, handle: a.handle, stats: calcAccountStats(a.id) })),
+                        intel: intelList
+                    };
+                    downloadFile('osint_notion_payload.json', JSON.stringify(notionPayload, null, 2), 'application/json;charset=utf-8');
+                    showToast('已匯出 Notion 專用 JSON');
+                }
+                const menu = document.getElementById('export-menu');
+                if (menu) menu.classList.add('hidden');
+            } catch (e) {
+                showToast('匯出失敗：' + e.message);
+            }
+        }
+
+        function parseCsvRows(text) {
+            // 移除 BOM 並解析 CSV（支援雙引號與欄位內逗號/換行）
+            const clean = text.replace(/^\uFEFF/, '');
+            const rows = [];
+            let row = [];
+            let field = '';
+            let inQuotes = false;
+
+            for (let i = 0; i < clean.length; i++) {
+                const ch = clean[i];
+                const next = clean[i + 1];
+                if (inQuotes) {
+                    if (ch === '"' && next === '"') {
+                        field += '"';
+                        i++;
+                    } else if (ch === '"') {
+                        inQuotes = false;
+                    } else {
+                        field += ch;
+                    }
+                } else {
+                    if (ch === '"') {
+                        inQuotes = true;
+                    } else if (ch === ',') {
+                        row.push(field);
+                        field = '';
+                    } else if (ch === '\r' && next === '\n') {
+                        row.push(field);
+                        rows.push(row);
+                        row = [];
+                        field = '';
+                        i++;
+                    } else if (ch === '\n' || ch === '\r') {
+                        row.push(field);
+                        rows.push(row);
+                        row = [];
+                        field = '';
+                    } else {
+                        field += ch;
+                    }
+                }
+            }
+            if (field.length > 0 || row.length > 0) {
+                row.push(field);
+                rows.push(row);
+            }
+            return rows.filter(r => r.some(cell => cell.trim() !== ''));
+        }
+
+        function importDataFile(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const fileName = file.name.toLowerCase();
+            const reader = new FileReader();
+
+            reader.onload = (e) => {
+                const content = e.target.result;
+                try {
+                    if (fileName.endsWith('.json')) {
+                        const parsed = JSON.parse(content);
+                        if (Array.isArray(parsed.accounts) && Array.isArray(parsed.intelList)) {
+                            accounts = parsed.accounts;
+                            intelList = parsed.intelList;
+                            if (parsed.weights) weights = { ...DEFAULT_WEIGHTS, ...parsed.weights };
+                            saveState();
+                            populateAccountSelects();
+                            loadSettingsUI();
+                            renderOverview();
+                            renderAccounts();
+                            renderIntel();
+                            showToast('已成功還原 JSON 備份');
+                        } else {
+                            showToast('JSON 格式不符合');
+                        }
+                    } else if (fileName.endsWith('.csv')) {
+                        const rows = parseCsvRows(content);
+                        if (rows.length < 2) {
+                            showToast('CSV 檔案內容為空或缺少資料列');
+                            return;
+                        }
+                        const header = rows[0].map(h => h.trim());
+                        // 判斷是資料庫A (帳號) 或 資料庫B (情報)（相容舊版與 Notion 新版欄位）
+                        if (header.includes('頻道名稱') || (header.includes('Handle') && header.includes('名稱'))) {
+                            const idxName = header.indexOf('頻道名稱') >= 0 ? header.indexOf('頻道名稱') : header.indexOf('名稱');
+                            const idxHandle = header.indexOf('Handle');
+                            const idxUrl = header.indexOf('帳號網址');
+                            const idxPlatform = header.indexOf('所屬平台') >= 0 ? header.indexOf('所屬平台') : header.indexOf('平台');
+                            const idxType = header.indexOf('風格類型') >= 0 ? header.indexOf('風格類型') : header.indexOf('類型');
+                            const idxSourceTier = header.indexOf('情報來源層級');
+                            const idxStance = header.indexOf('立場/傾向');
+                            const idxRegion = header.indexOf('背景/地區');
+                            const idxFollowers = header.indexOf('粉絲/追蹤數') >= 0 ? header.indexOf('粉絲/追蹤數') : header.indexOf('追蹤數');
+                            const idxNote = header.indexOf('備註');
+                            let added = 0;
+
+                            rows.slice(1).forEach(r => {
+                                const name = (r[idxName] || '').trim();
+                                if (!name) return;
+                                const handle = idxHandle >= 0 ? (r[idxHandle] || '').trim() : '';
+                                const url = idxUrl >= 0 ? (r[idxUrl] || '').trim() : '';
+                                const exists = accounts.find(a => a.name === name || (handle && a.handle === handle));
+                                if (!exists) {
+                                    accounts.push({
+                                        id: 'acc-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+                                        name,
+                                        handle,
+                                        url,
+                                        platform: (r[idxPlatform] || 'X / Twitter').trim(),
+                                        type: (r[idxType] || '時事評論').trim(),
+                                        sourceTier: idxSourceTier >= 0 ? (r[idxSourceTier] || '').trim() : '',
+                                        stance: idxStance >= 0 ? (r[idxStance] || '').trim() : '',
+                                        region: idxRegion >= 0 ? (r[idxRegion] || '').trim() : '',
+                                        followers: Number(r[idxFollowers]) || 0,
+                                        note: idxNote >= 0 ? (r[idxNote] || '').trim() : ''
+                                    });
+                                    added++;
+                                }
+                            });
+                            saveState();
+                            populateAccountSelects();
+                            renderAccounts();
+                            renderOverview();
+                            showToast(`已成功匯入 ${added} 筆帳號資料 (CSV)`);
+                        } else if (header.includes('情報簡述') || (header.includes('來源帳號') && header.includes('簡述'))) {
+                            const idxPub = header.indexOf('發布日期') >= 0 ? header.indexOf('發布日期') : header.indexOf('發布日');
+                            const idxDeadline = header.indexOf('期限');
+                            const idxVerify = header.indexOf('官方證實日期') >= 0 ? header.indexOf('官方證實日期') : header.indexOf('證實日');
+                            const idxAcc = header.indexOf('來源帳號');
+                            const idxCat = header.indexOf('主題領域') >= 0 ? header.indexOf('主題領域') : header.indexOf('分類');
+                            const idxSum = header.indexOf('情報簡述') >= 0 ? header.indexOf('情報簡述') : header.indexOf('簡述');
+                            const idxVer = header.indexOf('判定結果');
+                            const idxUrl = header.indexOf('原始連結');
+                            const idxArch = header.indexOf('驗證依據 / 官方新聞連結') >= 0 ? header.indexOf('驗證依據 / 官方新聞連結') : header.indexOf('存證連結');
+                            let added = 0;
+
+                            rows.slice(1).forEach(r => {
+                                const summary = (r[idxSum] || '').trim();
+                                if (!summary) return;
+                                const accName = (r[idxAcc] || '未分類帳號').trim();
+                                let acc = accounts.find(a => a.name === accName);
+                                if (!acc) {
+                                    acc = {
+                                        id: 'acc-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+                                        name: accName,
+                                        handle: '',
+                                        platform: 'X / Twitter',
+                                        type: '時事評論',
+                                        followers: 0
+                                    };
+                                    accounts.push(acc);
+                                }
+                                intelList.unshift({
+                                    id: 'int-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+                                    accountId: acc.id,
+                                    pubDate: idxPub >= 0 ? (r[idxPub] || '').trim() : '',
+                                    deadline: idxDeadline >= 0 ? (r[idxDeadline] || '').trim() : '',
+                                    verifyDate: idxVerify >= 0 ? (r[idxVerify] || '').trim() : '',
+                                    category: idxCat >= 0 ? (r[idxCat] || '高層人事(政)').trim() : '高層人事(政)',
+                                    summary,
+                                    verdict: idxVer >= 0 ? (r[idxVer] || '待驗證').trim() : '待驗證',
+                                    url: idxUrl >= 0 ? (r[idxUrl] || '').trim() : '',
+                                    archiveUrl: idxArch >= 0 ? (r[idxArch] || '').trim() : ''
+                                });
+                                added++;
+                            });
+                            saveState();
+                            populateAccountSelects();
+                            renderIntel();
+                            renderAccounts();
+                            renderOverview();
+                            showToast(`已成功匯入 ${added} 筆情報資料 (CSV)`);
+                        } else {
+                            showToast('無法辨識的 CSV 欄位，請使用本系統匯出的格式');
+                        }
+                    } else {
+                        showToast('僅支援 .json 或 .csv 檔案');
+                    }
+                } catch (err) {
+                    showToast('讀取失敗：' + err.message);
+                }
+            };
+            reader.readAsText(file, 'utf-8');
+            event.target.value = '';
+        }
+
+        // ===== 初始化 =====
+        window.addEventListener('DOMContentLoaded', () => {
+            loadState();
+            populateAccountSelects();
+            loadSettingsUI();
+            switchTab('overview');
+            lucide.createIcons();
+        });
+    </script>
+</body>
+</html>

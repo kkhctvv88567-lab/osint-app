@@ -703,15 +703,15 @@
         };
 
         const DEFAULT_ACCOUNTS = [
-            { id: 'acc-chinesehotnews', name: 'CNC热点', handle: '@chinesehotnews', platform: 'X / Twitter', type: '內部線人', followers: 58042 },
-            { id: 'acc-wanjunxie', name: '谢万军 Wanjun Xie', handle: '@WanjunXie', platform: 'X / Twitter', type: '內部線人', followers: 176903 },
-            { id: 'acc-fang-danie121', name: 'Daniel Fang', handle: '@fang_danie121', platform: 'X / Twitter', type: '時事評論', followers: 145121 },
-            { id: 'acc-cskun1989', name: 'David Tsai/蔡慎坤', handle: '@cskun1989', platform: 'X / Twitter', type: '時事評論', followers: 485418 },
-            { id: 'acc-kangyu8964', name: '康余Kang Yu', handle: '@KangYu8964', platform: 'X / Twitter', type: '反共帳號', followers: 8047 },
-            { id: 'acc-quanlujun', name: 'LuJun Quan', handle: '@QuanLujun', platform: 'X / Twitter', type: '反共帳號', followers: 45478 },
-            { id: 'acc-wangda316158', name: '路易崇祯', handle: '@WangDa316158', platform: 'X / Twitter', type: '時事評論', followers: 24083 },
-            { id: 'acc-mokoka-x', name: 'Mokoka Arc', handle: '@Mokoka_x', platform: 'X / Twitter', type: '時事評論', followers: 16696 },
-            { id: 'acc-littlelee-x', name: 'Little Lee 小李子', handle: '@LittleLee_x', platform: 'X / Twitter', type: '綜合新聞', followers: 9226 }
+            { id: 'acc-chinesehotnews', name: 'CNC热点', handle: '@chinesehotnews', platform: 'X / Twitter', type: '內部線人', followers: 58042, region: '🇺🇸 美國', note: '中國新聞中心聚合新聞網，資訊皆有來源（chinanewscenter.com）', url: 'https://x.com/chinesehotnews' },
+            { id: 'acc-wanjunxie', name: '谢万军 Wanjun Xie', handle: '@WanjunXie', platform: 'X / Twitter', type: '內部線人', followers: 176903, region: '🇺🇸 美國', note: '中國民主黨主席，駐紐約；政治理念：公平、公正、天下為公', url: 'https://x.com/WanjunXie' },
+            { id: 'acc-fang-danie121', name: 'Daniel Fang', handle: '@fang_danie121', platform: 'X / Twitter', type: '時事評論', followers: 145121, region: '', note: '基督徒、獨立研究者、詩人、異見份子；接受投稿 danielfang121@gmail.com', url: 'https://x.com/fang_danie121' },
+            { id: 'acc-cskun1989', name: 'David Tsai/蔡慎坤', handle: '@cskun1989', platform: 'X / Twitter', type: '時事評論', followers: 485418, region: '🇺🇸 美國', note: '中文撰稿人、獨立時評人；中國政治、政經觀察、獨家爆料', url: 'https://x.com/cskun1989' },
+            { id: 'acc-kangyu8964', name: '康余Kang Yu', handle: '@KangYu8964', platform: 'X / Twitter', type: '反共帳號', followers: 8047, region: '🇺🇸 美國', note: '中國民主黨黨員；追蹤中國民主化與人權議題，中共暴行投稿', url: 'https://x.com/KangYu8964' },
+            { id: 'acc-quanlujun', name: 'LuJun Quan', handle: '@QuanLujun', platform: 'X / Twitter', type: '反共帳號', followers: 45478, region: '🇺🇸 美國', note: '反共群發起人；守護民主自由、普世價值', url: 'https://x.com/QuanLujun' },
+            { id: 'acc-wangda316158', name: '路易崇祯', handle: '@WangDa316158', platform: 'X / Twitter', type: '時事評論', followers: 24083, region: '', note: '以崇禎、路易十六亡國史類比當今中國政局', url: 'https://x.com/WangDa316158' },
+            { id: 'acc-mokoka-x', name: 'Mokoka Arc', handle: '@Mokoka_x', platform: 'X / Twitter', type: '時事評論', followers: 16696, region: '', note: '簡介僅數字串「10 2 11 18 25 1 11」，身分背景不明', url: 'https://x.com/Mokoka_x' },
+            { id: 'acc-littlelee-x', name: 'Little Lee 小李子', handle: '@LittleLee_x', platform: 'X / Twitter', type: '綜合新聞', followers: 9226, region: '', note: '新聞時事、AI·SI；歡迎爆料 LittleLee99@protonmail.com', url: 'https://x.com/LittleLee_x' }
         ];
 
         const DEFAULT_INTEL = [];
@@ -755,7 +755,9 @@
                 intelList = rawIntel ? JSON.parse(rawIntel) : [];
                 // 合併新增的預設追蹤帳號（依 handle 去重，避免既有 localStorage 資料看不到新帳號）
                 DEFAULT_ACCOUNTS.forEach(def => {
-                    if (!accounts.some(a => (a.handle || '').toLowerCase() === def.handle.toLowerCase())) accounts.push({ ...def });
+                    const ex = accounts.find(a => (a.handle || '').toLowerCase() === def.handle.toLowerCase());
+                    if (!ex) accounts.push({ ...def });
+                    else ['region','note','url','type'].forEach(k => { if (!ex[k] && def[k]) ex[k] = def[k]; });
                 });
                 weights = { ...DEFAULT_WEIGHTS, ...(JSON.parse(localStorage.getItem('osint_weights')) || {}) };
                 notionConfig = { token: '', dbA: '', dbB: '', proxy: '', ...(JSON.parse(localStorage.getItem('osint_notion')) || {}) };

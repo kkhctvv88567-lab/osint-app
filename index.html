@@ -718,7 +718,7 @@
         ];
 
         const DEFAULT_INTEL = [
-            { id: 'int-20261230-jiang-zhanbao', accountId: 'acc-wangzhengchiang', handle: '@WangZhengChiang', category: '地方/省部人事', summary: '主張：12月現役副部級以上幹部被調查官宣6人（邱江、魏曉奎、烏成雲、任珠峰、盧小青、沈曉明）全由其最早公布，分別提前595/45/20/18/3/1天；另稱魏曉奎原要重點培養，解決副部級時給葉建春送厚禮，當初應提拔劉爍，任振鶴與魏曉奎本有好出路（貼文主張，未查證）', pubDate: '2026-12-30', deadline: '', verifyDate: '', verdict: '待驗證', url: 'https://x.com/WangZhengChiang', archiveUrl: '', merge: true },
+            { id: 'int-20261230-jiang-zhanbao', accountId: 'acc-wangzhengchiang', handle: '@WangZhengChiang', category: '地方/省部人事', summary: '主張：12月現役副部級以上幹部被調查官宣6人（邱江、魏曉奎、鳥成雲、任珠峰、盧小青、沈曉明）全由其最早公布，分別提前595/45/20/18/3/1天；另稱魏曉奎給葉建春送厚禮、當初應提拔劉爍。驗證（2026-12-31）：6人被查均已官宣（沈曉明12/2、盧小青12/12、邱江12/16、鳥成雲12/24、任珠峰12/27、魏曉奎12/30）；「全由其最早公布」與送禮說法未查到證據，未驗證', pubDate: '2026-12-30', deadline: '', verifyDate: '2026-12-31', verdict: '部分命中', url: 'https://x.com/WangZhengChiang', archiveUrl: '', merge: true, rev: 2 },
             { id: 'int-20261230-baba-taiwan', accountId: 'acc-realbababanaras', handle: '@RealBababanaras', category: '軍演與台海動態', summary: '主張：中國最早可能於2027年2月入侵台灣；據報台灣政府已將國安局（NSB）情報分享給美國、日本、印度等友好國家（貼文主張，未查證）', pubDate: '2026-12-30', deadline: '2027-02-28', verifyDate: '', verdict: '待驗證', url: 'https://x.com/RealBababanaras', archiveUrl: '', merge: true },
             { id: 'int-20261230-lujun-covid', accountId: 'acc-quanlujun', handle: '@QuanLujun', category: '國安/情報系統', summary: '主張：2013年5月13日《天津日報》已刊登新冠病毒相關報導，早於2019年武漢疫情6年，推論病毒早已被研究製造（貼文主張，未查證）', pubDate: '2026-12-30', deadline: '', verifyDate: '', verdict: '待驗證', url: 'https://x.com/QuanLujun', archiveUrl: '', merge: true },
             { id: 'int-20261230-himatsubushi-xi', accountId: 'acc-tibakenoooooo', handle: '@tibakenoooooo', category: '軍演與台海動態', summary: '主張：習近平總書記任期2027年秋結束、國家主席任期2028年3月左右結束，若要連任須兌現統一台灣承諾，故有人說中國會在2027年以前入侵台灣；其個人認為2027年發生突發事態可能性很高（貼文主張，未查證）', pubDate: '2026-12-30', deadline: '2027-12-31', verifyDate: '', verdict: '待驗證', url: 'https://x.com/tibakenoooooo', archiveUrl: '', merge: true }
@@ -768,9 +768,12 @@
                     else ['region','note','url','type'].forEach(k => { if (!ex[k] && def[k]) ex[k] = def[k]; });
                 });
                 DEFAULT_INTEL.filter(d => d.merge).forEach(def => {
-                    if (!intelList.some(i => i.id === def.id)) {
+                    const ex = intelList.find(i => i.id === def.id);
+                    if (!ex) {
                         const acc = accounts.find(a => (a.handle || '').toLowerCase() === (def.handle || '').toLowerCase());
                         intelList.push({ ...def, accountId: acc ? acc.id : def.accountId });
+                    } else if ((def.rev || 0) > (ex.rev || 0)) {
+                        ex.summary = def.summary; ex.verdict = def.verdict; ex.verifyDate = def.verifyDate; ex.rev = def.rev;
                     }
                 });
                 weights = { ...DEFAULT_WEIGHTS, ...(JSON.parse(localStorage.getItem('osint_weights')) || {}) };
